@@ -27,7 +27,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text: null, url: msg.url, profile: "senior" }),
   })
-    .then((r) => r.json())
+    .then((r) => {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    })
     .then((data) => {
       if (main) setBadge(tabId, data.overall && data.overall.level);
       sendResponse({ ok: true, data });

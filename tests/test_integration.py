@@ -38,7 +38,15 @@ def test_quiz_does_not_leak_answer():
     assert set(truth.values()) == {True, False}
     for item in data["items"]:
         assert set(item) == {"id", "sms_text", "url_safe", "brand"}
+        assert "." not in item["url_safe"].replace("[.]", "")
+        assert not item["url_safe"].lower().startswith("http")
     assert "is_scam" not in json.dumps(data)
+
+
+def test_quiz_focus_brand_in_subdomain_fully_defanged():
+    data = client.get("/api/quiz?focus=brand_in_subdomain&n=15").json()
+    for item in data["items"]:
+        assert "." not in item["url_safe"].replace("[.]", "")
 
 
 @pytest.mark.parametrize("say_scam", [True, False])

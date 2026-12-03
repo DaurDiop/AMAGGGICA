@@ -125,3 +125,17 @@ def test_server_down(sent, monkeypatch):
 def test_start(sent):
     sent.run(bot.start, sent.message("/start"))
     assert "nipote digitale" in sent.replies[0]
+
+
+def test_empty_and_none_messages(sent):
+    sent.run(bot.on_text, sent.message("   "))
+    assert sent.analyzed == [] and len(sent.replies) == 1
+    sent.run(bot.on_text, None)
+    sent.run(bot.on_photo, None)
+    sent.run(bot.start, None)
+    assert len(sent.replies) == 1
+
+
+def test_photo_whitespace_caption(sent):
+    sent.run(bot.on_photo, sent.message(caption="   "))
+    assert sent.analyzed == [] and len(sent.replies) == 1 and "non leggo" in sent.replies[0]

@@ -147,8 +147,7 @@ def defang_url(url: str) -> str:
         host, path = rest, ""
 
     if "." in host:
-        head, tld = host.rsplit(".", 1)
-        host = f"{head}[.]{tld}"
+        host = host.replace(".", "[.]")
 
     return f"{prefix}{host}{path}"
 

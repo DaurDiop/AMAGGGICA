@@ -76,6 +76,8 @@ async def rispondi(message, testo):
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.effective_message:
+        return
     await rispondi(
         update.effective_message,
         "Ciao! Sono il tuo nipote digitale. 👋\n"
@@ -85,8 +87,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def controlla(message, context):
+    if not message:
+        return
+    testo_msg = testo_completo(message).strip()
+    if not testo_msg:
+        await rispondi(message, "Incolla qui il testo o il link del messaggio da controllare.")
+        return
     try:
-        data = await analizza(testo_completo(message))
+        data = await analizza(testo_msg)
     except Exception:
         await rispondi(
             message,
@@ -111,7 +119,9 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def on_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
-    if message.caption:  # la foto non si legge, ma la didascalia sì
+    if not message:
+        return
+    if testo_completo(message).strip():  # la foto non si legge, ma la didascalia sì
         await rispondi(message, "Non leggo le immagini: controllo solo la didascalia.")
         await controlla(message, context)
         return

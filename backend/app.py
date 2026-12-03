@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import importlib
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -21,6 +22,7 @@ from backend.core.brands import load_raw_brands
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
+MODEL_INFO_FILE = ROOT / "data" / "model_info.json"
 
 try:
     from dotenv import load_dotenv
@@ -53,6 +55,16 @@ def health():
 @api.get("/brands")
 def brands():
     return load_raw_brands()
+
+
+@api.get("/model/info")
+def model_info():
+    info = {"trained_on": 0, "accuracy": None, "features": 0, "trained_at": None}
+    try:
+        data = json.loads(MODEL_INFO_FILE.read_text(encoding="utf-8"))
+        return {k: data[k] for k in info}
+    except (OSError, ValueError, KeyError, TypeError):
+        return info  # modello non ancora addestrato
 
 
 @api.post("/analyze")

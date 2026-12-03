@@ -13,7 +13,11 @@ from fastapi import APIRouter, FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 import backend.app as app_module  # noqa: E402
-from backend.core import analyzer, brands, feeds, homoglyphs, signals  # noqa: E402
+from backend.core import analyzer, brands, explain, feeds, homoglyphs, llm, signals  # noqa: E402
+from backend.ml import build_dataset  # noqa: E402
+from backend.ml import predict as ml  # noqa: E402
+
+REAL_PREDICT, REAL_EXPLAIN = analyzer.predict, analyzer.generate_explanation
 
 client = TestClient(app_module.app)
 
@@ -28,6 +32,8 @@ def isolated(monkeypatch, tmp_path):
     monkeypatch.setattr(feeds, "CACHE_FILE", tmp_path / "feeds.json")
     monkeypatch.setattr(analyzer, "predict", None)
     monkeypatch.setattr(analyzer, "generate_explanation", None)
+    monkeypatch.setenv("LLM_MODE", "off")
+    monkeypatch.setattr(llm, "CACHE_FILE", tmp_path / "llm.json")
 
 
 def tricks(url):
@@ -477,3 +483,195 @@ def test_static_frontend(tmp_path):
     assert "ciao" in c.get("/").text and c.get("/api/health").json() == {"ok": True}
     missing = TestClient(app_module.create_app(tmp_path / "manca"))
     assert missing.get("/").status_code == 404
+
+
+# ------------------------------------------------------------- ML di B, vero modello
+@pytest.fixture
+def real_b(monkeypatch):
+    monkeypatch.setattr(analyzer, "predict", REAL_PREDICT)
+    monkeypatch.setattr(analyzer, "generate_explanation", REAL_EXPLAIN)
+
+
+def test_analyzer_is_wired_to_b():
+    assert REAL_PREDICT is ml.predict and REAL_EXPLAIN is explain.generate_explanation
+
+
+@pytest.mark.parametrize("url", [
+    "https://poste.it", "bancaesempi0.it", "http://1.2.3.4/x", "http://xn--99999999999.com",
+    "localhost", "x", "", "http://" + "a." * 300 + "com"])
+def test_predict_shape(url):
+    r = ml.predict(url)
+    assert 0 <= r["probability"] <= 1 and 3 <= len(r["top_features"]) <= 5
+    for f in r["top_features"]:
+        assert isinstance(f["feature"], str) and isinstance(f["contribution"], float)
+
+
+@pytest.mark.parametrize("url", ["bancaesempi0.it", "inps-rimborsi.com", "poste.it.verifica.top"])
+def test_predict_scam(url):
+    assert ml.predict(url)["probability"] > 0.8
+
+
+@pytest.mark.parametrize("url", ["poste.it", "wikipedia.org", "stackoverflow.com", "netflix.es"])
+def test_predict_legit(url):
+    assert ml.predict(url)["probability"] < 0.2
+
+
+def test_predict_without_model(monkeypatch, tmp_path):
+    monkeypatch.setattr(ml, "MODEL_FILE", tmp_path / "manca")
+    ml.load_model.cache_clear()
+    try:
+        assert ml.predict("a.com") is None
+    finally:
+        ml.load_model.cache_clear()
+
+
+def test_exported_model_matches_sklearn():
+    import numpy as np
+
+    from backend.ml import train
+    from backend.ml.features import extract
+
+    rows = build_dataset.build()[:1500]
+    texts, nums = zip(*(extract(u) for u, _, _ in rows))
+    model = train.fit(texts, np.array(nums), [y for _, y, _ in rows])
+    expected = train.probabilities(model, texts[:40], np.array(nums[:40]))
+    exported = train.export(model)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(ml, "load_model", lambda: exported)
+        got = [ml.predict(u)["probability"] for u, _, _ in rows[:40]]
+    assert got == pytest.approx(list(expected), abs=1e-3)
+
+
+def test_dataset_offline_and_repeatable():
+    rows = build_dataset.build()
+    assert rows == build_dataset.build()
+    assert len({u for u, _, _ in rows}) == len(rows)
+    for url, label, _ in rows:
+        if label:
+            assert not brands.official_brand(brands.parse_url(url).registered_domain)
+
+
+def test_dataset_generator_of_c(monkeypatch):
+    import types
+
+    brand = brands.load_brands()[0]
+    for fn, expected in [(lambda n: [{"domain": "sosia.top", "trick": "typo"}], ["sosia.top"]),
+                         (lambda n: 1 / 0, None), (lambda n: [], None)]:
+        monkeypatch.setitem(sys.modules, "backend.training", types.ModuleType("backend.training"))
+        monkeypatch.setitem(sys.modules, "backend.training.generator",
+                            types.SimpleNamespace(generate_lookalikes=fn))
+        got = build_dataset._lookalikes(brand, build_dataset.random.Random(1))
+        assert got == expected if expected else len(got) > 20
+
+
+def test_model_info():
+    r = client.get("/api/model/info")
+    assert r.status_code == 200
+    assert set(r.json()) == {"trained_on", "accuracy", "features", "trained_at"}
+    assert r.json()["accuracy"] > 0.9 and r.json()["trained_on"] > 1000
+
+
+@pytest.mark.parametrize("content", [None, "", "{rotto", "[]", "{}"])
+def test_model_info_fallback(monkeypatch, tmp_path, content):
+    f = tmp_path / "info.json"
+    if content is not None:
+        f.write_text(content)
+    monkeypatch.setattr(app_module, "MODEL_INFO_FILE", f)
+    r = client.get("/api/model/info")
+    assert r.status_code == 200 and r.json()["trained_on"] == 0
+
+
+@pytest.mark.parametrize("url,level", [
+    ("bancaesempi0.it", "rosso"), ("inps-rimborsi.com", "rosso"), ("poste.it", "verde"),
+    ("netflix.es", "verde"), ("https://poste-it.giacenza-pacchi.top/ritiro", "rosso")])
+def test_api_with_ml(real_b, url, level):
+    r = client.post("/api/analyze", json={"url": url}).json()
+    assert r["results"][0]["ml"] is not None and r["overall"]["level"] == level
+    assert r["explanation"]["text"] and r["explanation"]["source"] == "template"
+
+
+# ---------------------------------------------------------------- spiegazioni di B
+@pytest.mark.parametrize("profile", explain.PROFILES)
+@pytest.mark.parametrize("url", [
+    "posteitalaine.it", "p0ste.it", "xn--mnchen-3ya.de", "poste.it.verifica.com",
+    "inps-rimborsi.com", "esempio.top", "a-b-c.com", "http://1.2.3.4", "bit.ly/x", "poste.it",
+    "example.com", None])
+def test_explanations(real_b, url, profile):
+    text = None if url else "urgente: bonifico"
+    r = analyzer.analyze_text(text=text, url=url, profile=profile)
+    e = r["explanation"]
+    assert set(e) == {"text", "source", "what_to_do"} and len(e["what_to_do"]) >= 2
+    assert "{" not in e["text"] and "None" not in e["text"]
+    if url and r["overall"]["level"] != "verde":
+        assert r["results"][0]["registered_domain"] not in e["text"]
+
+
+def test_every_template_has_three_profiles():
+    for rule in signals.WEIGHTS:
+        assert set(explain.TEMPLATES[rule]) == set(explain.PROFILES)
+    for texts in explain.TEMPLATES.values():
+        assert len(set(texts.values())) == 3
+
+
+def test_feed_explanation(real_b, monkeypatch):
+    monkeypatch.setattr(feeds, "is_listed", lambda p: True)
+    text = analyzer.analyze_text(url="example.com")["explanation"]["text"]
+    assert "segnalato" in text
+
+
+# --------------------------------------------------------------------------- LLM
+FACTS = {"profilo": "senior", "livello": "rosso"}
+
+
+@pytest.mark.parametrize("env", [
+    {}, {"LLM_MODE": "off", "LLM_API_KEY": "x"}, {"LLM_MODE": "live", "LLM_API_KEY": ""},
+    {"LLM_MODE": "live", "LLM_API_KEY": "x", "LLM_PROVIDER": "altro"}])
+def test_llm_off(monkeypatch, env):
+    for k in ("LLM_MODE", "LLM_API_KEY", "LLM_PROVIDER"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.setattr(llm, "_call", broken)
+    assert llm.enabled() is False and llm.cached_text(FACTS) is None
+
+
+def live(monkeypatch):
+    monkeypatch.setenv("LLM_MODE", "live")
+    monkeypatch.setenv("LLM_API_KEY", "prova")
+    monkeypatch.delenv("LLM_PROVIDER", raising=False)
+
+
+def test_llm_never_blocks_and_hides_user_data(monkeypatch, real_b):
+    import threading
+
+    live(monkeypatch)
+    release, done, seen = threading.Event(), threading.Event(), []
+    original = llm._generate
+
+    def slow(facts):
+        seen.append(facts)
+        release.wait(10)
+        return "Testo scritto dal modello."
+
+    def tracked(facts, key):
+        original(facts, key)
+        done.set()
+
+    monkeypatch.setattr(llm, "_call", slow)
+    monkeypatch.setattr(llm, "_generate", tracked)
+    first = analyzer.analyze_text(text="segreto inps-rimborsi.com/privato")
+    assert first["explanation"]["source"] == "template"
+    release.set()
+    assert done.wait(10)
+    second = analyzer.analyze_text(text="segreto inps-rimborsi.com/privato")
+    assert second["explanation"]["source"] == "llm"
+    sent = json.dumps(seen)
+    assert "segreto" not in sent and "rimborsi" not in sent and "privato" not in sent
+
+
+@pytest.mark.parametrize("call", [broken, lambda f: "", lambda f: "vai su https://a.com", lambda f: "vai su a.com"])
+def test_llm_bad_answer_is_discarded(monkeypatch, call):
+    live(monkeypatch)
+    monkeypatch.setattr(llm, "_call", call)
+    llm._generate(FACTS, llm._key(FACTS))
+    assert not llm.CACHE_FILE.exists()

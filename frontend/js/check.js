@@ -4,14 +4,58 @@
   const $ = id => document.getElementById(id);
   const { esc } = NA;
 
-  // Esempi sintetici: nessun dato reale.
+  // Esempi sintetici (50): nessun dato reale.
   const EXAMPLES = [
     ["Pacco in giacenza", "Gentile cliente, il suo pacco è in giacenza. Conferma l'indirizzo entro 24 ore: https://poste-it.giacenza-pacchi.top/ritiro"],
     ["Rimborso INPS", "INPS: rimborso di 230€ in attesa, conferma i dati su inps-rimborsi.com/conferma"],
     ["Banca, lettera cambiata", "Il tuo conto è stato sospeso. Accedi subito per sbloccarlo: https://bancaesemplo.it/accesso"],
+    ["Poste con zero (0/o)", "Poste Italiane: verifica urgente della tua carta Postepay su https://p0ste.it/sicurezza"],
     ["Conto bloccato (solo testo)", "URGENTE: il tuo conto è bloccato. Rispondi con il codice OTP che hai ricevuto per sbloccarlo immediatamente."],
+    ["Finto figlio (solo testo)", "Ciao mamma, ho rotto il telefono e ti scrivo da un numero provvisorio. Devo fare un pagamento urgente entro 24 ore, mi mandi un bonifico subito?"],
     ["Messaggio normale", "Ciao! Domani la riunione è alle 18 in sala workshop. Porta il portatile."],
-    ["Sito ufficiale", "Il tuo documento è disponibile nell'area personale su https://www.inps.it"],
+    ["Sito ufficiale INPS", "Il tuo documento è disponibile nell'area personale su https://www.inps.it"],
+    ["PayPal con numero 1", "PayPal: attività insolita sul tuo conto. Conferma subito le credenziali su https://paypa1.com/login"],
+    ["Amazon caratteri sosia (rn/m)", "Amazon: il tuo ordine risulta bloccato per dati incompleti. Aggiorna entro 24 ore su https://arnazon.it/consegna"],
+    ["Intesa lettera doppia", "Intesa Sanpaolo: accesso anomalo rilevato. Sblocca l'operatività su https://intesasanpaoolo.com/clienti"],
+    ["UniCredit sottodominio", "UniCredit: per evitare la sospensione della carta conferma i dati su https://unicredit.it.verifica-conto.online/accedi"],
+    ["Agenzia Entrate rimborso", "Agenzia delle Entrate: hai un rimborso fiscale di 410€ in scadenza. Inserisci l'IBAN su https://agenziaentrate-rimborsi.info/accredito"],
+    ["BRT riconsegna pacco", "BRT Corriere: tentativo di consegna fallito. Paga 2,90€ di svincolo giacenza su https://brt-consegne-pacchi.xyz/ritiro"],
+    ["Enel bolletta scaduta", "Enel Energia: ultimo avviso di distacco fornitura per fattura insoluta. Regolarizza subito su https://enel-servizio-clienti.top/paga"],
+    ["Poste parole extra", "PosteInfo: nuovo messaggio importante in bacheca. Leggilo subito su https://posteitaliane-verifica.click/bacheca"],
+    ["Amazon premio fedeltà", "Congratulazioni! Hai vinto un buono premio da 250€. Richiedilo entro oggi stesso su https://amazon-premi.shop/riscatta"],
+    ["PayPal pagamento sospetto", "PayPal: addebito di 189€ autorizzato. Se non riconosci l'operazione annulla su https://verifica-paypal.icu/annulla"],
+    ["Intesa sicurezza carta", "Avviso sicurezza: la tua carta è stata temporaneamente sospesa. Riattivala su https://intesasanpaolo-sicurezza.live/carta"],
+    ["UniCredit omoglifo (1/i)", "UniCredit: aggiorna immediatamente il certificato di sicurezza su https://un1credit.it/aggiorna"],
+    ["INPS sottodominio esca", "INPS: verifica obbligatoria dei requisiti per non perdere l'assegno mensile su https://inps.it.area-utenti.cfd/modulo"],
+    ["Entrate cartella esattoriale", "Ultimo avviso sanzione amministrativa: consulta l'atto ed evita la mora su https://agenzia-entrate-atti.sbs/verbale"],
+    ["Banca Esempio con zero", "Banca Esempio: tentativo di bonifico bloccato. Verifica subito l'identità su https://bancaesempi0.it/login"],
+    ["Punycode camuffato (xn--)", "Avviso sicurezza PayPal: conferma subito l'account su https://xn--pypal-4ve.com/login"],
+    ["Indirizzo IP numerico", "URGENTE: accesso sospetto rilevato, inserisci password e codice su http://185.220.101.42/login"],
+    ["Link accorciato + esca", "URGENTE Polizia: multa non pagata, effettua subito il bonifico entro 24 ore su https://poste-it.cutt.ly/paga-multa"],
+    ["Poste lettera mancante", "Poste Italiane: aggiorna i documenti in scadenza nell'area clienti su https://posteitalane.it/documenti"],
+    ["Amazon ordine sospeso", "Amazon: pagamento rifiutato per l'ultimo ordine, aggiorna la carta su https://amaz0n-ordini.buzz/pagamento"],
+    ["PayPal sottodominio falso", "PayPal: il tuo conto è limitato. Ripristina subito l'accesso da https://paypal.com.sblocco-conto.net/verifica"],
+    ["Enel rimborso bolletta", "Enel: risulta un conguaglio a tuo favore di 145€. Richiedi l'accredito su https://enel-rimborsi-bolletta.xyz/iban"],
+    ["BRT sottodominio .top", "BRT: indirizzo illeggibile sulla spedizione IT849201, correggi subito su https://brt.it.ritiro-pacco.top/conferma"],
+    ["Intesa annulla bonifico", "Intesa Sanpaolo: disposto bonifico istantaneo di 980€. Se non sei stato tu blocca subito su https://intesasanpaolo-bonifico.com/blocco"],
+    ["Banca Esempio verifica", "Banca Esempio: conferma obbligatoria dei dati della carta entro 24 ore su https://bancaesempio-verifica.online/sicurezza"],
+    ["INPS lettera doppia", "INPS: comunicazione urgente sulla pensione, accedi subito al fascicolo su https://innps.it/fascicolo"],
+    ["Troppi trattini + TLD .top", "Verifica urgente pratica amministrativa in scadenza su https://portale-verifica-pratica-utente.top/accesso"],
+    ["Finta Polizia (solo testo)", "URGENTE Polizia Postale: rilevata violazione, paga subito la sanzione con bonifico entro 24 ore per evitare denuncia al tribunale."],
+    ["Richiesta PIN (solo testo)", "Servizio sicurezza banca: la tua carta è bloccata. Rispondi subito a questo SMS indicando PIN e password per riattivarla."],
+    ["Lavoro facile (solo testo)", "Offerta urgente: guadagna 300€ al giorno da casa! Invia subito IBAN e codice di verifica entro 24 ore per attivare l'accredito."],
+    ["Multa tribunale (solo testo)", "Ultimo avviso tribunale: sanzione non saldata. Effettua immediatamente il pagamento tramite ricarica o bonifico oggi stesso."],
+    ["Finto premio (solo testo)", "Complimenti, hai vinto un premio esclusivo! Paga subito 9€ di spedizione con i dati della carta entro 24 ore per riceverlo."],
+    ["Finto fisco (solo testo)", "URGENTE Agenzia delle Entrate: pratica di rimborso sospesa, rispondi immediatamente con IBAN e codice OTP per sbloccare il pagamento."],
+    ["Emergenza papà (solo testo)", "Ciao papà, mi è caduto il telefono e il conto è bloccato: puoi farmi subito un bonifico urgente oggi stesso? Ti spiego dopo."],
+    ["Carabinieri esca (solo testo)", "Carabinieri: convocazione urgente per accertamenti, conferma immediatamente il tuo codice di sicurezza rispondendo a questo messaggio."],
+    ["Sito ufficiale Poste", "Poste Italiane: puoi consultare gli orari dell'ufficio postale sul sito ufficiale https://www.poste.it"],
+    ["Sito ufficiale Entrate", "Agenzia delle Entrate: la dichiarazione precompilata è consultabile nell'area riservata di https://www.agenziaentrate.gov.it"],
+    ["Sito ufficiale Amazon", "Amazon: la tua spedizione è stata consegnata. Trovi la ricevuta nel tuo profilo su https://www.amazon.it"],
+    ["Sito ufficiale Intesa", "Intesa Sanpaolo: l'estratto conto trimestrale è disponibile nella tua area clienti su https://www.intesasanpaolo.com"],
+    ["Sito ufficiale UniCredit", "UniCredit: consulta i fogli informativi aggiornati sul portale ufficiale https://www.unicredit.it"],
+    ["Sito ufficiale Enel", "Enel: la nuova bolletta è consultabile nell'area clienti ufficiale su https://www.enel.it"],
+    ["Cena tra amici", "Stasera passo a prenderti verso le 20:15, ho già prenotato il tavolo per quattro in pizzeria!"],
   ];
 
   const TEXT_LABELS = {
@@ -248,11 +292,20 @@
 
   // ---------- collegamenti ----------
   document.addEventListener("DOMContentLoaded", () => {
-    $("examples").innerHTML = EXAMPLES.map((e, i) => `<button type="button" data-i="${i}">${esc(e[0])}</button>`).join("");
+    let showAll = false;
+    const renderExamples = () => {
+      const shown = showAll ? EXAMPLES : EXAMPLES.slice(0, 8);
+      $("examples").innerHTML = shown.map((e, i) => `<button type="button" data-i="${i}">${esc(e[0])}</button>`).join("") +
+        `<button type="button" data-rand="1">Esempio a caso</button>` +
+        `<button type="button" data-more="1">${showAll ? "Mostra meno" : `Tutti gli esempi (${EXAMPLES.length})`}</button>`;
+    };
+    renderExamples();
     $("examples").addEventListener("click", e => {
       const b = e.target.closest("button");
       if (!b) return;
-      $("msg").value = EXAMPLES[b.dataset.i][1];
+      if (b.dataset.more) { showAll = !showAll; renderExamples(); return; }
+      const idx = b.dataset.rand ? Math.floor(Math.random() * EXAMPLES.length) : Number(b.dataset.i);
+      $("msg").value = EXAMPLES[idx][1];
       analyze($("msg").value);
     });
 

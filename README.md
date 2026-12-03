@@ -14,6 +14,7 @@ Progetto per l'hackathon **AI Sprint**, sfida Cybersicurezza (AMAGGGICA).
 | **Quiz dal vivo** | Il pubblico gioca dal telefono |
 | **Dashboard** | Mostra gli errori più comuni, con soli conteggi anonimi |
 | **Estensione Chrome** | Avvisa sui siti sosia e blocca l'invio della password |
+| **Bot Telegram** | Controlla i messaggi inoltrati e, se sono rossi, può avvisare un familiare |
 
 ## Come funziona
 
@@ -28,9 +29,12 @@ I link mostrati sono disattivati, per esempio `hxxps://esempio[.]com`.
 
 ### Privacy
 
-Con le impostazioni di base, messaggi e link **non vengono inviati al cloud**: li analizza il tuo PC.
+Nel **sito** e nell'**estensione** l'analisi è 100% locale: con le impostazioni di base, messaggi e link
+**non vengono inviati al cloud**.
 
-Internet serve solo per scaricare:
+Il **bot Telegram** è diverso: l'analisi avviene sempre sul tuo PC, ma i messaggi **passano dai server di Telegram**.
+
+Sito, estensione e server usano Internet solo per scaricare:
 
 - le liste pubbliche di siti pericolosi (si spengono con `FEEDS_REFRESH=off` nel file `.env`);
 - il carattere tipografico delle pagine;
@@ -72,6 +76,28 @@ Se il QR mostra un indirizzo sbagliato, copia `.env.example` in `.env` e scrivi 
 
 La Banca Esempio è inventata e la pagina non invia dati.
 
+## Bot Telegram
+
+1. Crea un bot con `@BotFather` su Telegram e copia il token.
+2. Copia `.env.example` in `.env` e completa:
+
+```
+TELEGRAM_BOT_TOKEN=il-token-del-bot
+TELEGRAM_FAMILY_CHAT_ID=
+```
+
+`TELEGRAM_FAMILY_CHAT_ID` è facoltativo: è la chat che riceve l'avviso. Il familiare deve prima scrivere `/start` al bot.
+
+3. Con il server acceso, avvia il bot in un altro terminale:
+
+```bash
+python bot/telegram_bot.py
+```
+
+Su Windows: `py bot\telegram_bot.py`. Serve Internet. Non caricare mai il file `.env` su GitHub.
+
+Il bot non legge le foto, ma solo il testo e le didascalie. Trova anche i link nascosti dietro parole come "clicca qui".
+
 ## Test e modello
 
 ```bash
@@ -103,4 +129,4 @@ Nel progetto non ci sono dati personali reali.
 
 ## Squadra
 
-Daour (motore, API, ML e integrazione), Matteo (esportazione del modello), Grant (allenamento), Dania (estensione), Marco (frontend e pitch).
+Daour (motore, API, ML e integrazione), Matteo (esportazione del modello), Grant (allenamento), Dania (estensione e bot), Marco (frontend e pitch).

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="it" data-profile="senior">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Non Abbocco · Controlla un messaggio</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="index.html">Non Abbocco<span>.</span></a>
+    <nav class="nav">
+      <a href="index.html" aria-current="page">Controlla</a>
+      <a href="quiz.html">Allenati</a>
+      <a href="live.html">Quiz dal vivo</a>
+      <a href="dashboard.html">Dashboard</a>
+    </nav>
+    <div class="profiles" role="group" aria-label="Profilo">
+      <button data-set-profile="senior">Senior</button>
+      <button data-set-profile="giovane">Giovane</button>
+      <button data-set-profile="esperto">Esperto</button>
+    </div>
+  </header>
+  <p class="mode" id="mode" role="status" hidden></p>
+
+  <main>
+    <h1>Ti è arrivato un messaggio strano?</h1>
+    <p class="lead">Incolla qui l'SMS, l'email o il link. Ti diciamo se è una truffa e perché. Il controllo avviene sul tuo computer: il messaggio non viene inviato a nessuno e il link non viene aperto.</p>
+
+    <form id="form">
+      <div class="input" id="drop">
+        <label for="msg" class="sr">Messaggio o link da controllare</label>
+        <textarea id="msg" placeholder="Incolla qui il messaggio o il link…"></textarea>
+        <div class="tools">
+          <button type="button" class="btn" id="btn-shot">Carica una foto dello schermo</button>
+          <button type="button" class="btn" id="btn-qr">Inquadra un codice QR</button>
+          <button type="submit" class="btn primary" id="btn-go">Controlla</button>
+        </div>
+      </div>
+      <input type="file" id="file-shot" accept="image/*" hidden>
+      <input type="file" id="file-qr" accept="image/*" hidden>
+      <p class="status" id="status" aria-live="polite"></p>
+      <div class="examples" id="examples" aria-label="Esempi da provare"></div>
+    </form>
+
+    <section id="out" aria-live="polite"></section>
+  </main>
+
+  <dialog id="qr-dialog">
+    <h2 class="qr-title">Inquadra il codice QR</h2>
+    <p id="qr-msg">Il link verrà solo letto e controllato, mai aperto.</p>
+    <video id="qr-video" playsinline muted hidden></video>
+    <div class="row">
+      <button type="button" class="btn ghost" id="qr-from-file">Usa un'immagine</button>
+      <button type="button" class="btn" id="qr-close">Chiudi</button>
+      <button type="button" class="btn primary" id="qr-allow" hidden>Usa la fotocamera</button>
+    </div>
+  </dialog>
+
+  <script src="js/engine.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/check.js"></script>
+</body>
+</html>

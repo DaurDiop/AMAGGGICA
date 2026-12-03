@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-multipart
+tldextract
+rapidfuzz
+scikit-learn
+joblib
+httpx
+python-dotenv
+qrcode[pil]
+python-telegram-bot

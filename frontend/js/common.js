@@ -78,7 +78,16 @@
     })), Promise.reject());
   }
 
+  // Carattere web facoltativo: caricato dopo, così senza rete la pagina appare subito.
+  function loadFont() {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Atkinson+Hyperlegible+Mono:wght@400;700&display=swap";
+    document.head.appendChild(l);
+  }
+
   document.addEventListener("DOMContentLoaded", () => { initProfile(); setMode(); });
+  window.addEventListener("load", loadFont);
 
   global.NA = { api, getProfile, setProfile, speak, esc, loadScript, isOffline: () => offline };
 })(window);

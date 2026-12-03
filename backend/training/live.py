@@ -1,53 +1,47 @@
 """Quiz dal vivo per il pubblico durante il pitch (Ruolo C).
 
-Espone il router FastAPI per:
-- POST /api/live/session
-- POST /api/live/{live_id}/join
-- GET  /api/live/{live_id}/state
-- POST /api/live/{live_id}/answer
-- POST /api/live/{live_id}/next
-
-Polling ogni secondo, stato in memoria, nickname liberi, nessun dato personale.
+lobby -> question -> reveal -> question ... -> end. Polling ogni secondo, stato in memoria.
+- La risposta giusta e i punti si vedono solo da `reveal` in poi.
+- `next` è solo del presentatore: serve l'`host_token` dato alla creazione (header X-Host-Token).
+- Gli ID dei giocatori non compaiono mai nella classifica.
 """
 from __future__ import annotations
 
 import base64
 import io
+import math
+import os
 import random
+import secrets
 import socket
+import string
+import threading
 import time
-import uuid
-from typing import Any
+from typing import Any, Optional
 
-from fastapi import APIRouter, Body, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Body, Header, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 
-from backend.training.generator import (
-    TRICKS,
-    generate_legitimate,
-    generate_lookalike,
-    load_brands,
-)
-from backend.training.quiz import _build_explanation, record_global_answer
+from backend.core.analyzer import analyze_url, defang
+from backend.training.generator import TRICKS, generate_legitimate, generate_lookalike, load_brands
+from backend.training.quiz import _build_explanation
 from backend.training.sms_templates import render_sms
 
 router = APIRouter(prefix="/api/live", tags=["live"])
 
-# Sessioni live in memoria: live_id -> stato completo
+MAX_SESSIONS = 50
+MAX_PLAYERS = 500
 _LIVE_SESSIONS: dict[str, dict[str, Any]] = {}
-
-_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+_lock = threading.RLock()
 
 
 class CreateLiveSessionRequest(BaseModel):
-    n: int = 5
-    seconds_per_question: int = 15
-    profile: str = "senior"
-    port: int = 8000
+    n: int = Field(default=5, ge=1, le=20)
+    seconds_per_question: int = Field(default=20, ge=5, le=60)
 
 
 class JoinLiveRequest(BaseModel):
-    nickname: str
+    nickname: str = Field(max_length=200)
 
 
 class LiveAnswerRequest(BaseModel):
@@ -56,242 +50,219 @@ class LiveAnswerRequest(BaseModel):
 
 
 def _get_local_ip() -> str:
-    """Rileva l'IP del PC nella rete locale (Wi-Fi) per il QR del quiz dal vivo."""
+    """IP del PC nella rete locale. La connessione UDP non invia alcun pacchetto."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
-            sock.settimeout(0.2)
             sock.connect(("8.8.8.8", 80))
             ip = sock.getsockname()[0]
-            if ip and not ip.startswith("127."):
+            if ip and not ip.startswith(("127.", "0.")):
                 return ip
     except OSError:
         pass
-
-    try:
-        ip = socket.gethostbyname(socket.gethostname())
-        if ip and not ip.startswith("127."):
-            return ip
-    except OSError:
-        pass
-
     return "localhost"
 
 
 def _make_qr_base64(data: str) -> str:
-    """Genera un QR code PNG codificato in base64 (richiede qrcode[pil])."""
     try:
-        import qrcode  # type: ignore
+        import qrcode
 
-        img = qrcode.make(data)
         buf = io.BytesIO()
-        img.save(buf, format="PNG")
+        qrcode.make(data).save(buf, format="PNG")
         return base64.b64encode(buf.getvalue()).decode("ascii")
     except Exception:
-        return ""
+        return ""  # senza qrcode resta il link scritto
 
 
-def _generate_live_questions(n: int, profile: str) -> list[dict[str, Any]]:
+def _scam(brands: list, rng: random.Random) -> tuple:
+    """Un sosia che il motore riconosce con certezza: evita siti veri di altri (es. ips.it)."""
+    while True:
+        brand = rng.choice(brands)
+        item = generate_lookalike(brand, trick=rng.choice(TRICKS), rng=rng)
+        if analyze_url(item["url"])["level"] == "rosso":
+            return brand, item
+
+
+def _generate_questions(n: int) -> list[dict[str, Any]]:
     rng = random.Random()
     brands = load_brands()
-    n_legit = max(1, round(n * 0.4)) if n >= 2 else 0
-    n_scam = n - n_legit
-    flags = [True] * n_scam + [False] * n_legit
+    n_legit = min(len(brands), round(n * 0.4))
+    flags = [False] * n_legit + [True] * (n - n_legit)
     rng.shuffle(flags)
-
-    questions: list[dict[str, Any]] = []
-    for idx, is_scam in enumerate(flags, start=1):
-        brand = rng.choice(brands)
+    legit = rng.sample(brands, n_legit)
+    out: list[dict[str, Any]] = []
+    for index, is_scam in enumerate(flags, start=1):
         if is_scam:
-            trick = rng.choice(TRICKS)
-            gen = generate_lookalike(brand, trick=trick, rng=rng, with_path=True)
+            brand, gen = _scam(brands, rng)
         else:
-            gen = generate_legitimate(brand, rng=rng, with_path=True)
-
-        sms_text, _ = render_sms(brand, is_scam=is_scam, profile=profile, rng=rng)
+            brand = legit.pop()
+            gen = generate_legitimate(brand, rng=rng)
         item = {
-            "id": f"live-q-{idx}",
-            "index": idx,
-            "total": n,
-            "sms_text": sms_text,
-            "url_safe": gen["url_safe"],
-            "domain": gen["domain"],
-            "brand": brand["name"],
-            "official_domain": brand["official_domain"],
-            "trick": gen["trick"],
-            "is_scam": is_scam,
+            "id": f"q-{index}", "index": index, "total": n,
+            "sms_text": render_sms(brand, is_scam=is_scam, profile="esperto", rng=rng)[0],
+            "url_safe": defang(gen["url"]), "brand": brand["name"],
+            "domain": gen["domain"], "official_domain": brand["official_domain"],
+            "trick": gen["trick"], "is_scam": is_scam,
         }
-        item["explanation"] = _build_explanation(item, profile)
-        questions.append(item)
-    return questions
+        item["explanation"] = _build_explanation(item, "giovane")
+        out.append(item)
+    return out
 
 
-def _get_session_or_404(live_id: str) -> dict[str, Any]:
+def _session(live_id: str) -> dict[str, Any]:
     session = _LIVE_SESSIONS.get(live_id.upper())
     if session is None:
-        raise HTTPException(status_code=404, detail="Sessione live non trovata")
+        raise HTTPException(404, "Sessione live non trovata")
     return session
 
 
-def _sync_phase(session: dict[str, Any]) -> int:
-    """Aggiorna automaticamente la fase se il timer è scaduto e restituisce seconds_left."""
+def _question(session: dict[str, Any]) -> dict[str, Any]:
+    return session["questions"][session["current"]]
+
+
+def _seconds_left(session: dict[str, Any]) -> int:
     if session["phase"] != "question":
         return 0
-    elapsed = time.monotonic() - session["question_started_at"]
-    remaining = max(0, int(session["seconds_per_question"] - elapsed))
-    if remaining == 0:
-        session["phase"] = "reveal"
-    return remaining
+    left = session["seconds"] - (time.monotonic() - session["started_at"])
+    return max(0, math.ceil(left))
 
 
-def _build_state(session: dict[str, Any]) -> dict[str, Any]:
-    seconds_left = _sync_phase(session)
+def _reveal(session: dict[str, Any]) -> None:
+    """Chiude la domanda e solo ora assegna i punti."""
+    q = _question(session)
+    session["phase"] = "reveal"
+    for player_id, (answer, left) in session["answers"].items():
+        if answer == q["is_scam"]:
+            player = session["players"][player_id]
+            player["correct"] += 1
+            player["score"] += 100 + round(50 * left / session["seconds"])
+
+
+def _sync(session: dict[str, Any]) -> None:
+    if session["phase"] == "question" and _seconds_left(session) == 0:
+        _reveal(session)
+
+
+def _ranking(session: dict[str, Any]) -> list:
+    return sorted(
+        session["players"].items(), key=lambda x: (-x[1]["score"], -x[1]["correct"], x[1]["nickname"])
+    )
+
+
+def _state(session: dict[str, Any], player_id: Optional[str] = None) -> dict[str, Any]:
+    _sync(session)
     phase = session["phase"]
-    q_idx = session["current_index"]
-    questions = session["questions"]
-
-    if phase == "end" or q_idx >= len(questions):
-        public_q = None
-        answers_count = 0
-    else:
-        q = questions[q_idx]
-        public_q = {
-            "id": q["id"],
-            "index": q["index"],
-            "total": q["total"],
-            "sms_text": q["sms_text"],
-            "url_safe": q["url_safe"],
-            "brand": q["brand"],
-        }
+    question = None
+    if phase in ("question", "reveal"):
+        q = _question(session)
+        keys = ["id", "index", "total", "sms_text", "url_safe", "brand"]
         if phase == "reveal":
-            public_q["is_scam"] = q["is_scam"]
-            public_q["trick"] = q["trick"]
-            public_q["explanation"] = q["explanation"]
-        answers_count = len(session["answers"].get(q["id"], {}))
-
-    leaderboard = sorted(
-        (
-            {
-                "player_id": pid,
-                "nickname": p["nickname"],
-                "score": p["score"],
-                "correct": p["correct"],
-            }
-            for pid, p in session["players"].items()
-        ),
-        key=lambda x: (-x["score"], -x["correct"], x["nickname"]),
-    )[:10]
-
-    return {
-        "question": public_q,
-        "seconds_left": seconds_left,
-        "answers_count": answers_count,
+            keys += ["is_scam", "trick", "explanation"]
+        question = {k: q[k] for k in keys}
+    ranking = _ranking(session)
+    out = {
+        "question": question,
+        "seconds_left": _seconds_left(session),
+        "answers_count": len(session["answers"]) if question else 0,
         "players_count": len(session["players"]),
-        "leaderboard": leaderboard,
+        "leaderboard": [
+            {k: p[k] for k in ("nickname", "score", "correct")} for _, p in ranking[:10]
+        ],
         "phase": phase,
     }
+    if player_id in session["players"]:
+        player = session["players"][player_id]
+        answer = session["answers"].get(player_id)
+        out["you"] = {
+            "nickname": player["nickname"], "score": player["score"],
+            "rank": 1 + [pid for pid, _ in ranking].index(player_id),
+            "answered": answer is not None,
+        }
+        if phase == "reveal":
+            out["you"]["correct"] = None if answer is None else answer[0] == question["is_scam"]
+    return out
 
 
 @router.post("/session")
 def create_live_session(
-    payload: CreateLiveSessionRequest | None = Body(default=None),
+    request: Request, payload: Optional[CreateLiveSessionRequest] = Body(default=None)
 ) -> dict[str, Any]:
-    """Crea una nuova sessione di quiz dal vivo con URL di accesso e QR code."""
     cfg = payload or CreateLiveSessionRequest()
-    n = max(1, min(cfg.n, 20))
-    seconds = max(5, min(cfg.seconds_per_question, 60))
-    profile = cfg.profile if cfg.profile in ("senior", "giovane", "esperto") else "senior"
-
-    rng = random.Random()
-    live_id = "".join(rng.choices(_CODE_ALPHABET, k=4))
-    while live_id in _LIVE_SESSIONS:
-        live_id = "".join(rng.choices(_CODE_ALPHABET, k=4))
-
-    questions = _generate_live_questions(n=n, profile=profile)
-    _LIVE_SESSIONS[live_id] = {
-        "live_id": live_id,
-        "profile": profile,
-        "seconds_per_question": seconds,
-        "questions": questions,
-        "current_index": 0,
-        "phase": "question",
-        "question_started_at": time.monotonic(),
-        "players": {},  # player_id -> {"nickname": str, "score": int, "correct": int}
-        "answers": {},  # question_id -> {player_id: bool}
-    }
-
-    local_ip = _get_local_ip()
-    join_url = f"http://{local_ip}:{cfg.port}/live.html?id={live_id}"
-    qr_png_base64 = _make_qr_base64(join_url)
-
+    questions = _generate_questions(cfg.n)
+    token = secrets.token_urlsafe(16)
+    with _lock:
+        while len(_LIVE_SESSIONS) >= MAX_SESSIONS:
+            _LIVE_SESSIONS.pop(next(iter(_LIVE_SESSIONS)))  # la più vecchia
+        live_id = ""
+        while not live_id or live_id in _LIVE_SESSIONS:
+            live_id = "".join(secrets.choice(string.ascii_uppercase) for _ in range(4))
+        _LIVE_SESSIONS[live_id] = {
+            "host_token": token, "seconds": cfg.seconds_per_question, "questions": questions,
+            "current": 0, "phase": "lobby", "started_at": 0.0, "players": {}, "answers": {},
+        }
+    host = os.getenv("LIVE_HOST", "").strip() or _get_local_ip()
+    join_url = f"http://{host}:{request.url.port or 8000}/live.html?id={live_id}"
     return {
-        "live_id": live_id,
-        "join_url": join_url,
-        "qr_png_base64": qr_png_base64,
+        "live_id": live_id, "join_url": join_url, "qr_png_base64": _make_qr_base64(join_url),
+        "host_token": token,
     }
 
 
 @router.post("/{live_id}/join")
 def join_live_session(live_id: str, payload: JoinLiveRequest) -> dict[str, Any]:
-    """Registra un partecipante con nickname libero nella sessione live."""
-    session = _get_session_or_404(live_id)
-    nickname = payload.nickname.strip()[:24] or f"Giocatore {len(session['players']) + 1}"
-    player_id = f"p-{uuid.uuid4().hex[:8]}"
-    session["players"][player_id] = {
-        "nickname": nickname,
-        "score": 0,
-        "correct": 0,
-    }
-    return {"player_id": player_id}
+    with _lock:
+        session = _session(live_id)
+        if session["phase"] == "end":
+            raise HTTPException(409, "Il quiz è finito")
+        if len(session["players"]) >= MAX_PLAYERS:
+            raise HTTPException(409, "Il quiz è pieno")
+        clean = "".join(c for c in payload.nickname if c.isprintable()).strip()[:20].strip()
+        clean = clean or f"Giocatore {len(session['players']) + 1}"
+        taken = {p["nickname"].casefold() for p in session["players"].values()}
+        nickname, i = clean, 2
+        while nickname.casefold() in taken:
+            nickname, i = f"{clean} {i}", i + 1
+        player_id = f"p-{secrets.token_urlsafe(12)}"
+        session["players"][player_id] = {"nickname": nickname, "score": 0, "correct": 0}
+        return {"player_id": player_id}
 
 
 @router.get("/{live_id}/state")
-def get_live_state(live_id: str) -> dict[str, Any]:
-    """Restituisce lo stato corrente della sessione live (polling ogni secondo)."""
-    session = _get_session_or_404(live_id)
-    return _build_state(session)
+def get_live_state(live_id: str, player_id: Optional[str] = Query(default=None)) -> dict[str, Any]:
+    with _lock:
+        return _state(_session(live_id), player_id)
 
 
 @router.post("/{live_id}/answer")
 def submit_live_answer(live_id: str, payload: LiveAnswerRequest) -> dict[str, Any]:
-    """Registra la risposta di un giocatore alla domanda corrente."""
-    session = _get_session_or_404(live_id)
-    player = session["players"].get(payload.player_id)
-    if player is None:
-        raise HTTPException(status_code=404, detail="Giocatore non trovato")
-
-    seconds_left = _sync_phase(session)
-    if session["phase"] != "question":
-        raise HTTPException(status_code=400, detail="Tempo scaduto o domanda non attiva")
-
-    q = session["questions"][session["current_index"]]
-    q_answers = session["answers"].setdefault(q["id"], {})
-    if payload.player_id in q_answers:
-        return {"accepted": False, "already_answered": True}
-
-    q_answers[payload.player_id] = payload.answer_is_scam
-    correct = payload.answer_is_scam == q["is_scam"]
-    if correct:
-        player["correct"] += 1
-        player["score"] += 100 + seconds_left * 5
-
-    record_global_answer(session["profile"], q["trick"], correct)
-    return {"accepted": True, "already_answered": False}
+    with _lock:
+        session = _session(live_id)
+        if payload.player_id not in session["players"]:
+            raise HTTPException(404, "Giocatore non trovato")
+        _sync(session)
+        if session["phase"] != "question":
+            raise HTTPException(409, "Tempo scaduto o domanda non attiva")
+        if payload.player_id in session["answers"]:
+            return {"accepted": False, "already_answered": True}
+        session["answers"][payload.player_id] = (payload.answer_is_scam, _seconds_left(session))
+        return {"accepted": True, "already_answered": False}
 
 
 @router.post("/{live_id}/next")
-def next_live_step(live_id: str) -> dict[str, Any]:
-    """Avanza il quiz dal vivo (solo presentatore): question -> reveal -> prossima domanda -> end."""
-    session = _get_session_or_404(live_id)
-    _sync_phase(session)
-
-    if session["phase"] == "question":
-        session["phase"] = "reveal"
-    elif session["phase"] == "reveal":
-        if session["current_index"] + 1 < len(session["questions"]):
-            session["current_index"] += 1
-            session["phase"] = "question"
-            session["question_started_at"] = time.monotonic()
-        else:
-            session["phase"] = "end"
-
-    return _build_state(session)
+def next_live_step(
+    live_id: str, x_host_token: str = Header(default="")
+) -> dict[str, Any]:
+    with _lock:
+        session = _session(live_id)
+        if not secrets.compare_digest(x_host_token.encode(), session["host_token"].encode()):
+            raise HTTPException(403, "Solo il presentatore può andare avanti")
+        _sync(session)
+        if session["phase"] == "question":
+            _reveal(session)
+        elif session["phase"] != "end":
+            if session["phase"] == "reveal":
+                session["current"] += 1
+            if session["current"] < len(session["questions"]):
+                session.update(phase="question", started_at=time.monotonic(), answers={})
+            else:
+                session["phase"] = "end"
+        return _state(session)

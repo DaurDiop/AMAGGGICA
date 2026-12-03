@@ -6,6 +6,9 @@ HTML + CSS + JS, senza framework né build. Servito da FastAPI su `/`.
 |---|---|
 | `index.html` + `js/check.js` | **Controlla**: testo/link, foto dello schermo (OCR Tesseract.js, anche con Ctrl+V o trascinando), codice QR (fotocamera o immagine) |
 | `quiz.html` + `js/quiz.js` | **Allenati**: vero o falso, adattivo, livelli, "allenati sui tuoi errori" |
+| `live.html` + `js/live.js` | **Quiz dal vivo**: presentatore, oppure giocatore con `?id=ABCD` |
+| `dashboard.html` + `js/dashboard.js` | **Dashboard** anonima, barre in CSS |
+| `demo-sosia.html` | finta Banca Esempio per provare l'estensione |
 | `js/common.js` | profilo (senior/giovane/esperto), chiamate API, lettura ad alta voce |
 | `js/engine.js` | **motore locale = Piano B + regole del Piano A**, stesso formato di `/api/analyze` |
 | `js/quiz-local.js` | quiz locale, stesso formato di `/api/quiz` e `/api/quiz/answer` |

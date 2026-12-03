@@ -20,7 +20,10 @@ DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 # Solo lo snapshot incluso nel pacchetto: nessun accesso alla rete.
 TLD = tldextract.TLDExtract(suffix_list_urls=())
 
-SUSPICIOUS_TLDS = frozenset("top xyz click shop online live icu buzz cfd sbs info".split())
+SUSPICIOUS_TLDS = frozenset(
+    """top xyz click shop online live icu buzz cfd sbs info dad zip mov tk ml ga cf gq vip site
+    space fun work cam rest quest cc ws mom""".split()
+)
 
 # Finali comuni: un nome identico a quello del marchio può essere una sua variante nazionale
 # (solo per i marchi internazionali).

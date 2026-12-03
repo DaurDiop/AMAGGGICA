@@ -4,12 +4,12 @@ from __future__ import annotations
 import re
 
 from . import feeds
-from .brands import SUSPICIOUS_TLDS, find_matches, official_brand
+from .brands import SUSPICIOUS_TLDS, TRUSTED_TLDS, find_matches, official_brand
 from .homoglyphs import has_mixed_scripts
 
 WEIGHTS = {
     "typo": 30, "homoglyph": 35, "punycode": 35, "brand_in_subdomain": 35,
-    "brand_with_extra_words": 30, "suspicious_tld": 15, "many_hyphens": 10, "ip_address": 30,
+    "brand_with_extra_words": 30, "suspicious_tld": 15, "unusual_tld": 15, "many_hyphens": 10, "ip_address": 30,
     "url_shortener": 15, "public_feed_match": 50, "official_domain": 0,
 }
 SHORTENERS = frozenset("bit.ly tinyurl.com cutt.ly t.co ow.ly rb.gy is.gd shorturl.at".split())
@@ -71,6 +71,17 @@ def rule_suspicious_tld(p, matches):
         )
 
 
+def rule_unusual_tld(p, matches):
+    # Gli accorciatori (bit.ly) hanno già il loro segnale; un dominio ufficiale non è insolito.
+    if not p.suffix or p.registered_domain in SHORTENERS or official_brand(p.registered_domain):
+        return None
+    # Conta l'ultima parte: gov.it resta un .it.
+    if p.tld not in TRUSTED_TLDS and p.tld not in SUSPICIOUS_TLDS:
+        return _signal(
+            "unusual_tld", "Finale del dominio insolita: verifica con attenzione", f".{p.tld}"
+        )
+
+
 def rule_many_hyphens(p, matches):
     # Si contano in tutto il nome del sito; i trattini tecnici di xn-- spariscono con la decodifica.
     n = 0 if p.is_ip else p.decoded_host.count("-")
@@ -109,7 +120,7 @@ def rule_official_domain(p, matches):
 
 RULES = (
     rule_typo, rule_homoglyph, rule_punycode, rule_brand_in_subdomain, rule_brand_with_extra_words,
-    rule_suspicious_tld, rule_many_hyphens, rule_ip_address, rule_url_shortener,
+    rule_suspicious_tld, rule_unusual_tld, rule_many_hyphens, rule_ip_address, rule_url_shortener,
     rule_public_feed_match, rule_official_domain,
 )
 

@@ -109,9 +109,30 @@ def test_no_false_positive(url):
     assert tricks(url) == []
 
 
-@pytest.mark.parametrize("tld", "top xyz click shop online live icu buzz cfd sbs info".split())
+@pytest.mark.parametrize("tld", sorted(brands.SUSPICIOUS_TLDS))
 def test_all_suspicious_tlds(tld):
     assert "suspicious_tld" in tricks(f"esempio.{tld}")
+
+
+def test_new_suspicious_tlds():
+    for tld in ("dad zip mov tk ml ga cf gq vip site space fun work cam rest quest cc ws mom").split():
+        assert tld in brands.SUSPICIOUS_TLDS
+        r = analyzer.analyze_url(f"esempio.{tld}")
+        assert r["tricks"] == ["suspicious_tld"] and r["rules_score"] == 15
+
+
+@pytest.mark.parametrize("url", ["esempio.museum", "esempio.pizza", "esempio.so", "esempio.com.br"])
+def test_unusual_tld(url):
+    r = analyzer.analyze_url(url)
+    assert r["tricks"] == ["unusual_tld"] and r["rules_score"] == 15 and r["level"] == "verde"
+    assert r["signals"][0]["label"] == "Finale del dominio insolita: verifica con attenzione"
+
+
+@pytest.mark.parametrize("url", [
+    *(f"esempio.{t}" for t in sorted(brands.TRUSTED_TLDS)), "salute.gov.it", "esempio.top",
+    "bit.ly/x", "wa.me", "amazon.jobs", "http://1.2.3.4", "localhost:8000"])
+def test_unusual_tld_not_fired(url):
+    assert "unusual_tld" not in tricks(url)
 
 
 @pytest.mark.parametrize("host", sorted(signals.SHORTENERS))
@@ -123,7 +144,7 @@ def test_all_shorteners(host):
 def test_weights():
     assert signals.WEIGHTS == {
         "typo": 30, "homoglyph": 35, "punycode": 35, "brand_in_subdomain": 35,
-        "brand_with_extra_words": 30, "suspicious_tld": 15, "many_hyphens": 10, "ip_address": 30,
+        "brand_with_extra_words": 30, "suspicious_tld": 15, "unusual_tld": 15, "many_hyphens": 10, "ip_address": 30,
         "url_shortener": 15, "public_feed_match": 50, "official_domain": 0,
     }
 

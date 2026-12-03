@@ -58,6 +58,11 @@ TEMPLATES = {
         "giovane": "Quel {dettaglio} alla fine è un classico delle truffe.",
         "esperto": "TLD ad alto tasso di abuso: {dettaglio}.",
     },
+    "unusual_tld": {
+        "senior": "La parte finale dell'indirizzo ({dettaglio}) è poco comune: controlla con attenzione.",
+        "giovane": "Quel {dettaglio} alla fine è insolito: controlla bene.",
+        "esperto": "TLD fuori dagli elenchi dei più comuni: {dettaglio}.",
+    },
     "many_hyphens": {
         "senior": "L'indirizzo ha molti trattini: i siti falsi li usano per sembrare veri.",
         "giovane": "Troppi trattini nel link: puzza di fake.",
@@ -108,7 +113,7 @@ TEMPLATES = {
 # Dal trucco più importante al meno importante.
 PRIORITY = (
     "public_feed_match", "homoglyph", "typo", "brand_in_subdomain", "brand_with_extra_words",
-    "punycode", "ip_address", "url_shortener", "suspicious_tld", "many_hyphens",
+    "punycode", "ip_address", "url_shortener", "suspicious_tld", "unusual_tld", "many_hyphens",
 )
 NEEDS_BRAND = {"typo", "brand_in_subdomain", "brand_with_extra_words"}
 
@@ -173,7 +178,7 @@ def generate_explanation(results: list, text_signals: list, profile: str) -> dic
     for trick in tricks if profile == "esperto" else tricks[:2]:
         parts.append(TEMPLATES[trick][profile].format(
             **{**values, "dettaglio": _safe(details.get(trick, "")).replace("[.]", ".", 1)
-               if trick == "suspicious_tld" else _safe(details.get(trick, ""))}))
+               if trick in ("suspicious_tld", "unusual_tld") else _safe(details.get(trick, ""))}))
     if worst and brand and level != "verde":
         parts.append(f"Il sito ufficiale di {brand['name']} è {brand['official_domain']}.")
     if worst and text_signals and level != "verde":

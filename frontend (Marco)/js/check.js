@@ -170,15 +170,41 @@
     analyze(value);
   }
 
+  // Messaggi chiari per ogni caso: cosa è successo e come rimediare.
+  const CAM_MSG = {
+    ask: "Per leggere il codice QR serve la fotocamera. Il browser ti chiederà il permesso: le immagini restano sul tuo dispositivo e non vengono salvate.",
+    insecure: "Il browser permette la fotocamera solo su pagine sicure (https o localhost). Apri il sito da http://localhost:8000 su questo computer, oppure fotografa il QR e usa \"Usa un'immagine\".",
+    denied: "Hai bloccato la fotocamera per questo sito. Per riattivarla clicca sul lucchetto o sull'icona a sinistra dell'indirizzo, consenti la fotocamera e ricarica la pagina. Oppure usa un'immagine del QR.",
+    NotFoundError: "Non trovo nessuna fotocamera su questo dispositivo. Puoi usare un'immagine del codice QR.",
+    NotReadableError: "La fotocamera è già usata da un'altra app (per esempio una videochiamata). Chiudila e riprova.",
+    other: "Non riesco ad avviare la fotocamera. Puoi usare un'immagine del codice QR.",
+    scanning: "Inquadra il codice QR. Il link verrà solo letto e controllato, mai aperto.",
+  };
+
+  function qrMsg(key) {
+    $("qr-msg").textContent = CAM_MSG[key] || CAM_MSG.other;
+    $("qr-allow").hidden = key !== "ask" && key !== "NotReadableError";
+    $("qr-allow").textContent = key === "ask" ? "Usa la fotocamera" : "Riprova";
+    $("qr-video").hidden = key !== "scanning";
+  }
+
   async function openQR() {
-    const dlg = $("qr-dialog");
-    dlg.showModal();
+    $("qr-dialog").showModal();
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return qrMsg("insecure");
+    let state = "prompt";
+    try { state = (await navigator.permissions.query({ name: "camera" })).state; } catch { /* non supportato: chiediamo */ }
+    if (state === "granted") return startCamera();
+    qrMsg(state === "denied" ? "denied" : "ask");
+    $("qr-allow").focus();
+  }
+
+  async function startCamera() {
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-    } catch {
-      dlg.querySelector("p").innerHTML = "<b>Fotocamera non disponibile.</b><br><small>Puoi caricare un'immagine del codice QR.</small>";
-      return;
+    } catch (e) {
+      return qrMsg(e.name === "NotAllowedError" || e.name === "SecurityError" ? "denied" : e.name);
     }
+    qrMsg("scanning");
     const v = $("qr-video");
     v.srcObject = stream;
     await v.play();
@@ -234,6 +260,7 @@
 
     $("btn-qr").addEventListener("click", openQR);
     $("qr-close").addEventListener("click", closeQR);
+    $("qr-allow").addEventListener("click", startCamera);
     $("qr-dialog").addEventListener("close", closeQR);
     $("qr-from-file").addEventListener("click", () => $("file-qr").click());
     $("file-qr").addEventListener("change", e => { if (e.target.files[0]) qrFromFile(e.target.files[0]); e.target.value = ""; });

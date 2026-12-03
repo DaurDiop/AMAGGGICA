@@ -45,11 +45,13 @@
   </main>
 
   <dialog id="qr-dialog">
-    <p><b>Inquadra il codice QR</b><br><small>Il link verrà solo letto e controllato, mai aperto.</small></p>
-    <video id="qr-video" playsinline muted></video>
+    <h2 class="qr-title">Inquadra il codice QR</h2>
+    <p id="qr-msg">Il link verrà solo letto e controllato, mai aperto.</p>
+    <video id="qr-video" playsinline muted hidden></video>
     <div class="row">
       <button type="button" class="btn ghost" id="qr-from-file">Usa un'immagine</button>
       <button type="button" class="btn" id="qr-close">Chiudi</button>
+      <button type="button" class="btn primary" id="qr-allow" hidden>Usa la fotocamera</button>
     </div>
   </dialog>
 

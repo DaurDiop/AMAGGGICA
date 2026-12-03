@@ -189,3 +189,5 @@ dialog .row { display: flex; gap: .5rem; justify-content: flex-end; margin-top: 
 
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+dialog .qr-title { font-size: 1.2rem; margin: 0 0 .4rem; }
+dialog #qr-msg { margin: 0 0 .75rem; max-width: 46ch; }

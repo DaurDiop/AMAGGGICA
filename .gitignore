@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+data/feeds_cache.json
+data/llm_cache.json

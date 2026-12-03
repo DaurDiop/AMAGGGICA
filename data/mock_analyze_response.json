@@ -1,0 +1,47 @@
+{
+  "request_id": "a1b2c3",
+  "overall": { "score": 87, "level": "rosso" },
+  "results": [
+    {
+      "url": "https://poste-it.giacenza-pacchi.top/ritiro",
+      "url_safe": "hxxps://poste-it.giacenza-pacchi[.]top/ritiro",
+      "registered_domain": "giacenza-pacchi.top",
+      "score": 87,
+      "level": "rosso",
+      "rules_score": 80,
+      "ml": {
+        "probability": 0.93,
+        "top_features": [
+          { "feature": "tld=.top", "contribution": 0.81 },
+          { "feature": "contiene 'poste' fuori dal dominio ufficiale", "contribution": 0.64 }
+        ]
+      },
+      "tricks": ["brand_in_subdomain", "suspicious_tld"],
+      "signals": [
+        { "id": "brand_in_subdomain", "label": "Il nome 'poste' compare, ma il sito appartiene a un altro dominio", "weight": 35, "detail": "poste-it" },
+        { "id": "suspicious_tld", "label": "Finale del dominio spesso usata nelle truffe", "weight": 15, "detail": ".top" }
+      ],
+      "closest_brand": {
+        "name": "Poste Italiane",
+        "official_domain": "poste.it",
+        "similarity": 71,
+        "diff": [
+          { "char": "p", "status": "same" },
+          { "char": "0", "status": "changed", "expected": "o" },
+          { "char": "s", "status": "same" },
+          { "char": "t", "status": "same" },
+          { "char": "e", "status": "same" }
+        ]
+      }
+    }
+  ],
+  "text_signals": [
+    { "id": "bait_keywords", "detail": ["giacenza"] },
+    { "id": "urgency", "detail": ["entro 24 ore"] }
+  ],
+  "explanation": {
+    "text": "È una truffa. Il nome di Poste Italiane compare nell'indirizzo, ma il sito appartiene a un altro dominio.",
+    "source": "template",
+    "what_to_do": ["Non cliccare", "Apri l'app ufficiale di Poste", "In caso di dubbio chiedi a una persona di fiducia"]
+  }
+}

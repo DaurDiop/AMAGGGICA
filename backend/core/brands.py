@@ -22,7 +22,8 @@ TLD = tldextract.TLDExtract(suffix_list_urls=())
 
 SUSPICIOUS_TLDS = frozenset("top xyz click shop online live icu buzz cfd sbs info".split())
 
-# Finali comuni: un nome identico a quello del marchio può essere una sua variante nazionale.
+# Finali comuni: un nome identico a quello del marchio può essere una sua variante nazionale
+# (solo per i marchi internazionali).
 TRUSTED_TLDS = frozenset({"it", "com", "eu", "es", "fr", "de", "co.uk", "uk", "org", "net", "ch", "nl"})
 
 # Parole che i truffatori attaccano al nome di un marchio.
@@ -47,6 +48,7 @@ class Brand:
     official_domains: tuple
     keywords: tuple
     ambiguous: frozenset
+    international: bool
 
 
 @dataclass(frozen=True)
@@ -87,7 +89,7 @@ def load_brands() -> tuple:
     return tuple(
         Brand(
             b["name"], b["official_domain"], tuple(b["official_domains"]), tuple(b["keywords"]),
-            frozenset(b["ambiguous_keywords"]),
+            frozenset(b["ambiguous_keywords"]), b.get("international", False),
         )
         for b in load_raw_brands()
     )
@@ -235,7 +237,9 @@ def find_matches(p: ParsedUrl) -> list:
     risky = p.tld in SUSPICIOUS_TLDS
     same_name = same_name_brand(p)
     # netflix.es: né errore di battitura né parole aggiunte. Sottodomini e altri segnali restano.
-    trusted = same_name is not None and p.suffix in TRUSTED_TLDS
+    trusted = (
+        same_name is not None and same_name.international and p.suffix in TRUSTED_TLDS
+    )
     # Anche `https://poste.it@altro.com` usa il marchio fuori dal dominio vero.
     outside = p.sub_labels + [x for x in re.split(r"[.:]", unquote(p.userinfo).lower()) if x]
     out = []

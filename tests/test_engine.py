@@ -258,6 +258,19 @@ def test_same_name_on_trusted_tld_keeps_feed(monkeypatch):
     assert analyzer.analyze_url("netflix.es")["score"] == 50
 
 
+@pytest.mark.parametrize("url,level", [
+    ("netflix.es", "verde"), ("inps.org", "rosso"), ("bancaesempio.com", "rosso"),
+    ("poste.com", "rosso"), ("intesasanpaolo.net", "rosso"), ("unicredit.com", "rosso")])
+def test_trusted_tlds_only_for_international_brands(url, level):
+    assert analyzer.analyze_url(url)["level"] == level
+
+
+def test_international_brands():
+    assert {b.name for b in brands.load_brands() if b.international} == {
+        "Amazon", "PayPal", "DHL", "UPS", "FedEx", "Vodafone", "Netflix", "Apple", "Microsoft",
+        "Google", "WhatsApp"}
+
+
 def test_contract_text():
     r = analyzer.analyze_text(
         "Gentile cliente, il suo pacco è in giacenza, entro 24 ore: "

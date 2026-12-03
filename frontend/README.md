@@ -8,7 +8,7 @@ HTML + CSS + JS, senza framework né build. Servito da FastAPI su `/`.
 | `quiz.html` + `js/quiz.js` | **Allenati**: vero o falso, adattivo, livelli, "allenati sui tuoi errori" |
 | `dashboard.html` + `js/dashboard.js` | **Dashboard** anonima, barre in CSS |
 | `demo-sosia.html` | finta Banca Esempio per provare l'estensione |
-| `js/common.js` | profilo (senior/giovane/esperto), chiamate API, lettura ad alta voce |
+| `js/common.js` | chiamate API, lettura ad alta voce |
 | `js/engine.js` | **motore locale = Piano B + regole del Piano A**, stesso formato di `/api/analyze` |
 | `js/quiz-local.js` | quiz locale, stesso formato di `/api/quiz` e `/api/quiz/answer` |
 

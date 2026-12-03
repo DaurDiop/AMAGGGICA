@@ -101,7 +101,6 @@
     const lvl = res.overall.level;
     const worst = res.results.slice().sort((a, b) => b.score - a.score)[0];
     const ex = res.explanation || { text: "", what_to_do: [] };
-    const expert = NA.getProfile() === "esperto";
     const others = res.results.filter(r => r !== worst);
 
     $("out").innerHTML = `
@@ -115,7 +114,7 @@
         <button type="button" class="btn speak" id="btn-speak">Leggi ad alta voce</button>
         ${worst ? proof(worst) : ""}
         ${ex.what_to_do && ex.what_to_do.length ? `<div class="todo"><h2>Cosa fare</h2><ul>${ex.what_to_do.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : ""}
-        <details class="why"${expert ? " open" : ""}>
+        <details class="why">
           <summary>Perché lo diciamo</summary>
           ${signalsList(worst, res.text_signals || [])}
           ${mlBlock(worst)}
@@ -282,8 +281,5 @@
       const f = [...e.dataTransfer.files].find(f => f.type.startsWith("image/"));
       if (f) { e.preventDefault(); ocr(f); }
     });
-
-    // se cambia il profilo, la spiegazione cambia tono: rianalizza
-    document.addEventListener("profilechange", () => { if ($("out").innerHTML && $("msg").value.trim()) analyze($("msg").value); });
   });
 })();

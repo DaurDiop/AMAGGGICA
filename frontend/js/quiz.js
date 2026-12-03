@@ -108,6 +108,5 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     load(new URLSearchParams(location.search).get("focus"));
-    document.addEventListener("profilechange", () => { st.sid = null; st.falseAlarms = 0; load(null); });
   });
 })();

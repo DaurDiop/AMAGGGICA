@@ -1,4 +1,4 @@
-// Comune a tutte le pagine: profilo, chiamate API con riserva locale, voce, utilità.
+// Comune a tutte le pagine: chiamate API con riserva locale, voce, utilità.
 (function (global) {
   "use strict";
 
@@ -32,24 +32,8 @@
     }
   }
 
-  // ---------- profilo ----------
-  const PROFILES = ["senior", "giovane", "esperto"];
-  function getProfile() {
-    const p = localStorage.getItem("na_profile");
-    return PROFILES.includes(p) ? p : "senior";
-  }
-  function setProfile(p) {
-    localStorage.setItem("na_profile", p);
-    document.documentElement.dataset.profile = p;
-    document.querySelectorAll("[data-set-profile]").forEach(b =>
-      b.setAttribute("aria-pressed", String(b.dataset.setProfile === p)));
-    document.dispatchEvent(new CustomEvent("profilechange", { detail: p }));
-  }
-  function initProfile() {
-    document.querySelectorAll("[data-set-profile]").forEach(b =>
-      b.addEventListener("click", () => setProfile(b.dataset.setProfile)));
-    setProfile(getProfile());
-  }
+  // Un solo tono per tutti: frasi semplici.
+  const getProfile = () => "senior";
 
   // ---------- voce (sintesi del browser, gratis e offline) ----------
   function speak(text) {
@@ -85,8 +69,7 @@
     document.head.appendChild(l);
   }
 
-  document.addEventListener("DOMContentLoaded", () => { initProfile(); });
   window.addEventListener("load", loadFont);
 
-  global.NA = { api, getProfile, setProfile, speak, esc, loadScript, isOffline: () => offline };
+  global.NA = { api, getProfile, speak, esc, loadScript, isOffline: () => offline };
 })(window);

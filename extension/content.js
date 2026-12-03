@@ -11,12 +11,12 @@ const BAD_TLDS = [".top", ".xyz", ".click", ".shop", ".online", ".live", ".icu",
 
 function localCheck(hostname) {
   const host = hostname.toLowerCase().replace(/^www\./, "");
+  // normalizza lettere simili: 0->o, 1->l, rn->m, vv->w
+  const norm = host.replace(/0/g, "o").replace(/1/g, "l").replace(/rn/g, "m").replace(/vv/g, "w");
   for (const b of BRANDS) {
     const isOfficial = host === b.official || host.endsWith("." + b.official);
-    if (isOfficial) return null;
-    if (host.includes(b.keyword) || BAD_TLDS.some((t) => host.endsWith(t))) {
-      if (host.includes(b.keyword)) return b;
-    }
+    if (isOfficial) continue;
+    if (norm.includes(b.keyword)) return b;
   }
   return null;
 }

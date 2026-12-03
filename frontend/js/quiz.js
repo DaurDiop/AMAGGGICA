@@ -4,9 +4,9 @@
   const { esc } = NA;
   const N = 10;
   const root = () => document.getElementById("quiz");
-  const name = t => LocalQuiz.TRICK_NAMES[t] || t;
+  const name = t => LocalQuiz.TRICK_NAMES[t] || "Altro trucco";
 
-  let st = { sid: null, items: [], i: 0, last: null, local: false };
+  let st = { sid: null, items: [], i: 0, last: null, local: false, falseAlarms: 0 };
 
   async function load(focus) {
     root().innerHTML = `<p class="status">Preparo le domande…</p>`;
@@ -64,6 +64,7 @@
     }
     if (!r) r = LocalQuiz.answer({ ...body, item: it });
     st.last = r;
+    if (!r.correct && !r.is_scam) st.falseAlarms++; // messaggio vero scambiato per truffa
 
     const title = r.correct
       ? (r.is_scam ? "Giusto, è una truffa!" : "Giusto, è un messaggio vero.")
@@ -85,11 +86,16 @@
   function end() {
     const s = st.last ? st.last.stats : { answered: 0, correct: 0, level_name: "Pesce rosso", errors_by_trick: {} };
     const focus = st.last && st.last.suggested_focus;
+    const fa = st.falseAlarms;
+    const notes = [];
+    if (focus) notes.push(`Il trucco che ti frega di più: <b>${esc(name(focus))}</b>.`);
+    if (fa) notes.push(`Hai scambiato ${fa} ${fa === 1 ? "messaggio vero per truffa" : "messaggi veri per truffe"}: ottimo istinto prudente, ma impara a riconoscere i domini ufficiali.`);
+    if (!notes.length) notes.push("Nessun trucco ti ha fregato. Ottimo!");
     const errs = Object.entries(s.errors_by_trick || {}).filter(([, v]) => v > 0);
     root().innerHTML = `
       <h1>${esc(s.correct)} giuste su ${esc(s.answered)}</h1>
       <p class="lead">Il tuo livello: <b>${esc(s.level_name)}</b>.
-        ${focus ? `Il trucco che ti frega di più: <b>${esc(name(focus))}</b>.` : "Nessun trucco ti ha fregato. Ottimo!"}</p>
+        ${notes.join(" ")}</p>
       <div class="choices">
         ${focus ? `<button class="btn primary" id="focus">Allenati su: ${esc(name(focus))}</button>` : ""}
         <button class="btn" id="again">Altre ${N} domande</button>
@@ -102,6 +108,6 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     load(new URLSearchParams(location.search).get("focus"));
-    document.addEventListener("profilechange", () => { st.sid = null; load(null); });
+    document.addEventListener("profilechange", () => { st.sid = null; st.falseAlarms = 0; load(null); });
   });
 })();

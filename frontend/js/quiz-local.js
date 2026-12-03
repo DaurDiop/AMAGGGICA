@@ -4,9 +4,12 @@
   "use strict";
 
   const TRICK_NAMES = {
-    typo: "lettere sbagliate", homoglyph: "caratteri sosia", brand_in_subdomain: "marchio davanti a un altro sito",
-    brand_with_extra_words: "marchio con parole in più", suspicious_tld: "finale strano", url_shortener: "link accorciato",
-    legit: "messaggi veri",
+    typo: "Errore di battitura (typo)", homoglyph: "Caratteri camuffati (omoglifi)",
+    punycode: "Dominio Punycode", brand_in_subdomain: "Marchio nel sottodominio",
+    brand_with_extra_words: "Marchio con parole extra", suspicious_tld: "Estensione dominio sospetta",
+    many_hyphens: "Troppi trattini nel dominio", ip_address: "Indirizzo IP al posto del nome",
+    url_shortener: "Link accorciato", public_feed_match: "Sito già segnalato",
+    legit: "Messaggio vero", official_domain: "Messaggio vero",
   };
   const TRICKS = ["typo", "homoglyph", "brand_in_subdomain", "brand_with_extra_words", "suspicious_tld", "url_shortener"];
 
@@ -152,7 +155,7 @@
     if (!a && item) {
       // domanda arrivata dal server ma il server ora non risponde: giudica il motore locale
       const r = LocalEngine.analyze({ text: item.url_safe.replace(/^hxxp/, "http").replace("[.]", ".") });
-      a = { is_scam: r.overall.level !== "verde", trick: item.trick || "legit", explanation: r.explanation.text };
+      a = { is_scam: r.overall.level !== "verde", trick: item.trick || (r.results[0] && r.results[0].tricks[0]) || "legit", explanation: r.explanation.text };
     }
     const correct = a.is_scam === answer_is_scam;
     s.answered++;

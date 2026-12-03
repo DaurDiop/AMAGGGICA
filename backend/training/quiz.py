@@ -18,6 +18,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
+from backend.core.analyzer import defang
 from backend.training.generator import (
     TRICKS,
     generate_legitimate,
@@ -33,7 +34,8 @@ _SESSIONS: dict[str, dict[str, Any]] = {}
 
 # Contatori anonimi globali (riutilizzati da dashboard.py)
 GLOBAL_STATS: dict[str, Any] = {
-    "by_trick": {trick: {"answered": 0, "errors": 0} for trick in TRICKS},
+    # "official_domain" conta i messaggi veri scambiati per truffe.
+    "by_trick": {t: {"answered": 0, "errors": 0} for t in (*TRICKS, "official_domain")},
     "by_profile": {
         "senior": {"answered": 0, "correct": 0},
         "giovane": {"answered": 0, "correct": 0},
@@ -146,7 +148,7 @@ def _build_explanation(item: dict[str, Any], profile: str) -> str:
     tpl = trick_templates.get(profile, trick_templates["senior"])
     return tpl.format(
         brand=item["brand"],
-        domain=item["domain"],
+        domain=defang(item["domain"]),
         official=item["official_domain"],
     )
 
@@ -226,14 +228,13 @@ def get_quiz(
             "answered": False,
         }
 
-        # La risposta giusta (is_scam) NON viene mai inclusa.
+        # Né is_scam né trick: il trucco c'è solo nelle truffe e rivelerebbe la risposta.
         public_items.append(
             {
                 "id": item_id,
                 "sms_text": sms_text,
                 "url_safe": generated["url_safe"],
                 "brand": brand["name"],
-                "trick": generated["trick"] if is_scam else None,
             }
         )
 

@@ -84,6 +84,9 @@ Il modello è già incluso. Per addestrarlo di nuovo:
 python -m backend.ml.train
 ```
 
+L'addestramento salva il modello in `data/model.joblib` e ne scrive una copia in `extension/model.json`.
+L'estensione per ora **non usa** questa copia: chiede l'analisi al server, oppure usa poche regole semplici se il server è spento.
+
 Il modello indovina il **98,8%** degli esempi di test, che però sono in gran parte creati da noi.
 Su 300 link di phishing veri ne riconosce circa il **66%**: un verde non è una garanzia.
 
@@ -100,4 +103,4 @@ Nel progetto non ci sono dati personali reali.
 
 ## Squadra
 
-Daour (motore, API, ML e integrazione), Matteo, Grant (allenamento), Dania (estensione), Marco (frontend e pitch).
+Daour (motore, API, ML e integrazione), Matteo (esportazione del modello), Grant (allenamento), Dania (estensione), Marco (frontend e pitch).

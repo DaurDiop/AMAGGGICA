@@ -24,6 +24,12 @@ except ImportError as exc:
     generate_explanation = None
 
 MAX_URLS = 50
+# Un sito sosia è sempre rosso; un testo senza link con più segnali è almeno giallo.
+LOOKALIKE_TRICKS = frozenset(
+    {"homoglyph", "typo", "punycode", "brand_in_subdomain", "brand_with_extra_words"}
+)
+LOOKALIKE_FLOOR = 65
+TEXT_ONLY_FLOOR = 35
 _INVISIBLE = re.compile("[­​-‏‪-‮⁠-⁤﻿]")
 _TRAILING = ".,;:!?…'\"»”’"
 _URL_RE = re.compile(
@@ -188,6 +194,8 @@ def analyze_url(url: str, bonus: int = 0) -> dict:
         score = min(100, round(0.6 * rules_score + 0.4 * (ml["probability"] * 100) + bonus))
     if official_brand(p.registered_domain):
         score = min(score, 10)
+    elif any(s["id"] in LOOKALIKE_TRICKS for s in signals):
+        score = max(score, LOOKALIKE_FLOOR)
     return {
         "url": url,
         "url_safe": defang(url),
@@ -220,10 +228,9 @@ _TEMPLATES = {
 }
 
 
-def fallback_explanation(results: list, signals: list, profile: str) -> dict:
+def fallback_explanation(results: list, signals: list, profile: str, level: str) -> dict:
     """Spiegazione interna, usata finché explain.py di B non è disponibile."""
     worst = max(results, key=lambda r: r["score"], default=None)
-    level = worst["level"] if worst else level_for(text_bonus(signals))
     parts = [_TEMPLATES[profile][level]]
     if worst:
         domain = defang(worst["registered_domain"])
@@ -253,7 +260,7 @@ def fallback_explanation(results: list, signals: list, profile: str) -> dict:
     return {"text": " ".join(parts), "source": "template", "what_to_do": todo}
 
 
-def _explain(results: list, signals: list, profile: str) -> dict:
+def _explain(results: list, signals: list, profile: str, level: str) -> dict:
     if generate_explanation is not None:
         try:
             out = generate_explanation(results, signals, profile)
@@ -266,7 +273,7 @@ def _explain(results: list, signals: list, profile: str) -> dict:
             log.warning("Formato inatteso da generate_explanation: uso il testo interno")
         except Exception:
             log.warning("generate_explanation non riuscita: uso il testo interno", exc_info=True)
-    return fallback_explanation(results, signals, profile)
+    return fallback_explanation(results, signals, profile, level)
 
 
 def analyze_text(text=None, url=None, profile: str = "senior") -> dict:
@@ -276,10 +283,12 @@ def analyze_text(text=None, url=None, profile: str = "senior") -> dict:
     bonus = text_bonus(t_signals)
     results = [analyze_url(u, bonus) for u in urls]
     score = max((r["score"] for r in results), default=bonus)
+    if not results and len(t_signals) >= 2:
+        score = max(score, TEXT_ONLY_FLOOR)
     return {
         "request_id": uuid.uuid4().hex[:6],
         "overall": {"score": score, "level": level_for(score)},
         "results": results,
         "text_signals": t_signals,
-        "explanation": _explain(results, t_signals, profile),
+        "explanation": _explain(results, t_signals, profile, level_for(score)),
     }

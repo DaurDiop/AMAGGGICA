@@ -188,9 +188,50 @@ def test_defang(url, expected):
 # ------------------------------------------------------------ testo e punteggio
 def test_text_only():
     r = analyzer.analyze_text("URGENTE: fai un bonifico, conto bloccato. Carabinieri")
-    assert r["results"] == [] and r["overall"] == {"score": 20, "level": "verde"}
+    assert r["results"] == [] and r["overall"] == {"score": 35, "level": "giallo"}
+    assert "sospetto" in r["explanation"]["text"] and "Non cliccare" in r["explanation"]["what_to_do"]
     assert [s["id"] for s in r["text_signals"]] == [
         "bait_keywords", "urgency", "money_request", "authority"]
+
+
+@pytest.mark.parametrize("text,score", [
+    ("ciao, ci vediamo domani", 0), ("il pacco è arrivato", 5),
+    ("urgente: conferma il codice", 35), ("urgente: bonifico, codice, polizia", 35)])
+def test_text_only_floor(text, score):
+    assert analyzer.analyze_text(text)["overall"]["score"] == score
+
+
+def test_text_floor_not_applied_with_url():
+    r = analyzer.analyze_text("urgente: conferma il codice su example.com")
+    assert r["overall"] == {"score": 10, "level": "verde"}
+
+
+@pytest.mark.parametrize("url,trick", [
+    ("bancaesempi0.it", "homoglyph"), ("posteitalaine.it", "typo"),
+    ("xn--mnchen-3ya.de", "punycode"), ("poste.it.verifica.com", "brand_in_subdomain"),
+    ("inps-rimborsi.com", "brand_with_extra_words")])
+@pytest.mark.parametrize("ml", [None, lambda u: {"probability": 0.0, "top_features": []}])
+def test_lookalike_floor(monkeypatch, url, trick, ml):
+    monkeypatch.setattr(analyzer, "predict", ml)
+    r = analyzer.analyze_url(url)
+    assert trick in r["tricks"] and (r["score"], r["level"]) == (65, "rosso")
+    assert r["rules_score"] < 60  # il minimo non altera il punteggio delle regole
+
+
+def test_lookalike_floor_keeps_higher_score():
+    r = analyzer.analyze_url("https://poste-it.giacenza-pacchi.top", bonus=20)
+    assert r["score"] == 80
+
+
+@pytest.mark.parametrize("url", ["esempio.top", "a-b-c.com", "http://1.2.3.4", "bit.ly/x"])
+def test_floor_needs_lookalike(url):
+    r = analyzer.analyze_url(url)
+    assert r["score"] == r["rules_score"] < 60
+
+
+@pytest.mark.parametrize("url", ["fedex.es", "ups.co.uk"])
+def test_unconfirmed_variant_is_not_official(url):
+    assert brands.official_brand(brands.parse_url(url).registered_domain) is None
 
 
 def test_contract_text():
@@ -210,7 +251,7 @@ def test_url_words_do_not_count_as_text():
 
 def test_overall_is_worst():
     r = analyzer.analyze_text("poste.it e poste.it.verifica.top")
-    assert r["overall"]["score"] == max(x["score"] for x in r["results"]) == 50
+    assert r["overall"]["score"] == max(x["score"] for x in r["results"]) == 65
 
 
 @pytest.mark.parametrize("score,level", [
@@ -226,7 +267,7 @@ def test_levels(score, level):
 ])
 def test_ml_formula(monkeypatch, out):
     monkeypatch.setattr(analyzer, "predict", lambda u: out)
-    r = analyzer.analyze_url("inps-rimborsi.com", bonus=5)
+    r = analyzer.analyze_url("http://1.2.3.4/x", bonus=5)
     assert r["score"] == round(0.6 * 30 + 0.4 * 90 + 5) == 59
     assert r["ml"] == {
         "probability": 0.9, "top_features": [{"feature": "tld", "contribution": 0.8}]}
@@ -240,7 +281,7 @@ def broken(*a):
                                 lambda u: {}, lambda u: "x"])
 def test_ml_failure_uses_rules(monkeypatch, fn):
     monkeypatch.setattr(analyzer, "predict", fn)
-    r = analyzer.analyze_url("inps-rimborsi.com", bonus=5)
+    r = analyzer.analyze_url("http://1.2.3.4/x", bonus=5)
     assert r["ml"] is None and r["score"] == 35
 
 

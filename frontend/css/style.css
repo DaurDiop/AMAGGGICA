@@ -241,3 +241,7 @@ body.player .choices .btn { width: 100%; flex: none; min-height: 5.5rem; font-si
 .hbar div { height: .9rem; background: var(--paper); border-radius: 4px; overflow: hidden; }
 .hbar i { display: block; height: 100%; background: var(--red); }
 .hbar.calm i { background: var(--ink); }
+
+@media (max-width: 560px) {
+  .nav { flex-wrap: wrap; }
+}

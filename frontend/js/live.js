@@ -84,7 +84,7 @@
       <button class="btn primary big" id="start">Avvia Quiz dal Vivo</button>`;
     document.getElementById("start").addEventListener("click", async () => {
       let s;
-      try { s = await post("/api/live/session"); } catch { return serverDown(); }
+      try { s = await post("/api/live/session"); } catch { NA.showNotice(true); return serverDown(); }
       sessionStorage.setItem("na_host", JSON.stringify(s));
       host(s);
     });
@@ -263,6 +263,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    if (NA.isOffline()) return serverDown();
     if (!liveId) return presenter();
     document.body.classList.add("player");
     if (me.id) { $().innerHTML = `<p class="lead">Ricollegamento…</p>`; poll(renderPlayer); }

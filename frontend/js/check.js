@@ -155,7 +155,11 @@
         return null;
       } catch { /* passa a jsQR */ }
     }
-    await NA.loadScript(["vendor/jsQR.js", "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"]);
+    if (!window.jsQR) {
+      try { window.jsQR = (await import("../vendor/jsQR.js")).j.default; } // copia locale: funziona senza rete
+      catch { /* sotto si prova la rete */ }
+      if (!window.jsQR) await NA.loadScript(["https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"]);
+    }
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     const ctx = c.getContext("2d", { willReadFrequently: true });

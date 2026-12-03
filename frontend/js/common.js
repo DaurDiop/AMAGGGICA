@@ -4,7 +4,9 @@
 
   // Servito da FastAPI → stessa origine. Aperto come file → prova localhost:8000.
   const API = localStorage.getItem("na_api") || (location.protocol === "file:" ? "http://localhost:8000" : "");
-  let offline = false;
+  // Su GitHub Pages il server non c'è: niente richieste, così nessun messaggio lascia il dispositivo.
+  let offline = !API && location.hostname.endsWith(".github.io");
+  let notice = false; // avviso temporaneo: una chiamata non è riuscita
 
   async function api(path, opts = {}, ms = 3000) {
     if (offline) throw new Error("offline");
@@ -15,8 +17,16 @@
         ...opts, signal: ctrl.signal,
         headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
       });
-      if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { http: true });
-      return await r.json();
+      if (!r.ok) {
+        // 404/405 non JSON = sito statico senza API; gli altri errori valgono solo per questa chiamata
+        const json = (r.headers.get("content-type") || "").includes("json");
+        const noApi = (r.status === 404 || r.status === 405) && !json;
+        if (r.status >= 500) showNotice(true);
+        throw Object.assign(new Error("HTTP " + r.status), { http: !noApi });
+      }
+      const data = await r.json();
+      showNotice(false);
+      return data;
     } catch (e) {
       // server irraggiungibile → motore locale per il resto della visita; errore HTTP singolo → solo questa volta
       if (!e.http || location.protocol === "file:") { offline = true; setMode(); }
@@ -29,9 +39,10 @@
   function setMode() {
     const el = document.getElementById("mode");
     if (!el) return;
-    el.hidden = !offline;
-    el.textContent = "Server non raggiungibile: analisi fatta qui sul dispositivo";
+    el.hidden = !offline && !notice;
+    el.textContent = "Modalità demo statica — avvia il server locale per il motore ML completo";
   }
+  function showNotice(on) { notice = on; setMode(); }
 
   // ---------- profilo ----------
   const PROFILES = ["senior", "giovane", "esperto"];
@@ -89,5 +100,5 @@
   document.addEventListener("DOMContentLoaded", () => { initProfile(); setMode(); });
   window.addEventListener("load", loadFont);
 
-  global.NA = { api, getProfile, setProfile, speak, esc, loadScript, isOffline: () => offline };
+  global.NA = { api, getProfile, setProfile, speak, esc, loadScript, showNotice, isOffline: () => offline };
 })(window);

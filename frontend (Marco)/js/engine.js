@@ -11,8 +11,8 @@
     { name: "Intesa Sanpaolo", official_domain: "intesasanpaolo.com", keys: ["intesasanpaolo", "intesa"] },
     { name: "UniCredit", official_domain: "unicredit.it", keys: ["unicredit"] },
     { name: "BRT", official_domain: "brt.it", keys: ["brt"] },
-    { name: "Amazon", official_domain: "amazon.it", keys: ["amazon"] },
-    { name: "PayPal", official_domain: "paypal.com", keys: ["paypal"] },
+    { name: "Amazon", official_domain: "amazon.it", also: ["amazon.com", "amazon.eu", "amazon.de", "amazon.co.uk"], keys: ["amazon"] },
+    { name: "PayPal", official_domain: "paypal.com", also: ["paypal.it", "paypal.me"], keys: ["paypal"] },
     { name: "Enel", official_domain: "enel.it", keys: ["enel"] },
     { name: "Banca Esempio", official_domain: "bancaesempio.it", keys: ["bancaesempio"] },
   ];
@@ -73,9 +73,9 @@
         out.push(same ? { char: got[i - 1], status: "same" } : { char: got[i - 1], status: "changed", expected: expected[j - 1] });
         i--; j--;
       } else if (i > 0 && d[i][j] === d[i - 1][j] + 1) {
-        out.push({ char: got[i - 1], status: "added" }); i--;
+        out.push({ char: got[i - 1], status: "added", expected: "" }); i--;
       } else {
-        out.push({ char: expected[j - 1], status: "missing" }); j--;
+        out.push({ char: "", status: "missing", expected: expected[j - 1] }); j--;
       }
     }
     return out.reverse();
@@ -128,7 +128,7 @@
     const signals = [];
     const add = (id, detail) => { if (!signals.some(s => s.id === id)) signals.push({ id, label: RULES[id][1], weight: RULES[id][0], detail }); };
 
-    const official = BRANDS.find(b => h.registered === b.official_domain || h.host.endsWith("." + b.official_domain));
+    const official = BRANDS.find(b => [b.official_domain, ...(b.also || [])].some(d => h.registered === d || h.host.endsWith("." + d)));
     const nameFlat = h.name.replace(/-/g, "");
     const clean = unHomoglyph(nameFlat);
 
@@ -166,7 +166,7 @@
       }) || (offName.length >= 4 && nameFlat.includes(offName));
       if (hit && (!best || sim > best.similarity)) best = { name: b.name, official_domain: b.official_domain, similarity: sim };
     }
-    if (official) best = { name: official.name, official_domain: official.official_domain, similarity: 100 };
+    if (official) best = { name: official.name, official_domain: h.registered, similarity: 100 };
     if (best) best.diff = diff(h.registered, best.official_domain);
 
     signals.sort((a, b) => b.weight - a.weight); // il trucco più grave per primo
@@ -175,7 +175,7 @@
     // Senza il modello ML (che sul server pesa il 40%), un marchio noto imitato su un dominio
     // non ufficiale basta da solo per il rosso: è la definizione stessa di sito sosia.
     let score = rules;
-    if (signals.some(s => IMPERSONATION.includes(s.id))) score = Math.max(score, 60);
+    if (signals.some(s => IMPERSONATION.includes(s.id))) score = Math.max(score, 65);
     return {
       url, url_safe: defang(url), registered_domain: h.registered,
       score, level: level(score), rules_score: rules,
@@ -202,7 +202,8 @@
       overall = { score: worst.score, level: worst.level };
     } else {
       // nessun link: punteggio del Piano B sul solo testo
-      const s = Math.min(100, text_signals.reduce((t, x) => t + x.pts, 0));
+      let s = Math.min(100, text_signals.reduce((t, x) => t + x.pts, 0));
+      if (text_signals.length >= 2) s = Math.max(s, 35); // come il backend: almeno giallo
       overall = { score: s, level: level(s) };
     }
 

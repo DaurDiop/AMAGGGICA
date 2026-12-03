@@ -46,11 +46,15 @@
 
   // ---------- disegno del risultato ----------
   function letters(diff) {
+    // Convenzione del backend: lettera in più → expected "", lettera mancante → char "".
     return diff.map(d => {
-      const exp = d.status === "changed" && d.expected ? ` data-exp="${esc(d.expected)}"` : "";
-      const title = d.status === "changed" ? `doveva essere “${d.expected}”`
-        : d.status === "added" ? "lettera in più" : d.status === "missing" ? "lettera mancante" : "";
-      return `<span class="${d.status}"${exp}${title ? ` title="${esc(title)}"` : ""}>${esc(d.char)}</span>`;
+      const kind = d.char === "" ? "missing"
+        : d.expected === "" ? "added"
+        : d.status === "same" || d.expected === undefined || d.expected === d.char ? "same" : "changed";
+      const shown = kind === "missing" ? d.expected : d.char;
+      const exp = kind === "changed" ? ` data-exp="${esc(d.expected)}"` : "";
+      const title = { changed: `doveva essere “${d.expected}”`, added: "lettera in più", missing: "lettera mancante" }[kind];
+      return `<span class="${kind}"${exp}${title ? ` title="${esc(title)}"` : ""}>${esc(shown)}</span>`;
     }).join("");
   }
 

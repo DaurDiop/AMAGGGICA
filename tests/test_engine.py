@@ -234,6 +234,30 @@ def test_unconfirmed_variant_is_not_official(url):
     assert brands.official_brand(brands.parse_url(url).registered_domain) is None
 
 
+@pytest.mark.parametrize("url", ["netflix.es", "fedex.es", "ups.fr", "ups.co.uk", "https://www.netflix.es/it"])
+def test_same_name_on_trusted_tld_is_not_red(url):
+    r = analyzer.analyze_url(url, bonus=20)
+    assert r["level"] != "rosso" and r["tricks"] == []
+    assert "official_domain" not in [s["id"] for s in r["signals"]]
+
+
+def test_same_name_on_trusted_tld_leaves_decision_to_ml(monkeypatch):
+    monkeypatch.setattr(analyzer, "predict", lambda u: {"probability": 0.9, "top_features": []})
+    assert analyzer.analyze_url("netflix.es")["score"] == 36
+
+
+@pytest.mark.parametrize("url", [
+    "netflix.top", "bancaesempi0.it", "fedex.xyz", "ups.top", "netflix-login.es", "netfl1x.es",
+    "netfflix.es", "poste.it.netflix.es", "netflix.es.verifica.com", "xn--netflix-.es", "netflix.ru"])
+def test_lookalikes_stay_red(url):
+    assert analyzer.analyze_url(url)["level"] == "rosso"
+
+
+def test_same_name_on_trusted_tld_keeps_feed(monkeypatch):
+    monkeypatch.setattr(feeds, "is_listed", lambda p: True)
+    assert analyzer.analyze_url("netflix.es")["score"] == 50
+
+
 def test_contract_text():
     r = analyzer.analyze_text(
         "Gentile cliente, il suo pacco è in giacenza, entro 24 ore: "

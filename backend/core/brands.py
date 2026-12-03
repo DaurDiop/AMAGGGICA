@@ -22,6 +22,9 @@ TLD = tldextract.TLDExtract(suffix_list_urls=())
 
 SUSPICIOUS_TLDS = frozenset("top xyz click shop online live icu buzz cfd sbs info".split())
 
+# Finali comuni: un nome identico a quello del marchio può essere una sua variante nazionale.
+TRUSTED_TLDS = frozenset({"it", "com", "eu", "es", "fr", "de", "co.uk", "uk", "org", "net", "ch", "nl"})
+
 # Parole che i truffatori attaccano al nome di un marchio.
 LURES = frozenset(
     """www it italia italy app login accesso accedi area clienti cliente utente conto conti carta
@@ -98,6 +101,20 @@ def _official_index() -> dict:
 def official_brand(registered_domain: str):
     """Il marchio proprietario del dominio, oppure None."""
     return _official_index().get(registered_domain)
+
+
+@lru_cache(maxsize=1)
+def _sld_index() -> dict:
+    """Nome senza finale -> marchio (netflix.com -> netflix)."""
+    return {TLD.extract_str(d).domain: b for b in load_brands() for d in b.official_domains}
+
+
+def same_name_brand(p):
+    """Il marchio il cui nome di dominio è identico, qualunque sia il finale; oppure None."""
+    # Confronto sulla forma originale: un punycode che si decodifica in "poste" non vale.
+    if not p.suffix or p.registered_domain != f"{p.domain_label}.{p.suffix}":
+        return None
+    return _sld_index().get(p.domain_label)
 
 
 # ---------------------------------------------------------------- lettura URL
@@ -216,6 +233,9 @@ def find_matches(p: ParsedUrl) -> list:
     if p.is_ip or official_brand(p.registered_domain):
         return []
     risky = p.tld in SUSPICIOUS_TLDS
+    same_name = same_name_brand(p)
+    # netflix.es: né errore di battitura né parole aggiunte. Sottodomini e altri segnali restano.
+    trusted = same_name is not None and p.suffix in TRUSTED_TLDS
     # Anche `https://poste.it@altro.com` usa il marchio fuori dal dominio vero.
     outside = p.sub_labels + [x for x in re.split(r"[.:]", unquote(p.userinfo).lower()) if x]
     out = []
@@ -232,7 +252,9 @@ def find_matches(p: ParsedUrl) -> list:
         if sub_hit:
             out.append(sub_hit)
 
-        main_hit = _find_keyword(p.domain_label, brand, risky)
+        main_hit = None if trusted else _find_keyword(p.domain_label, brand, risky)
+        if not main_hit and risky and brand is same_name:
+            main_hit = (p.domain_label, p.domain_label)
         if main_hit:
             out.append(Match("extra", brand, *main_hit, p.domain_label))
 
@@ -249,7 +271,7 @@ def find_matches(p: ParsedUrl) -> list:
                 lookalike = True
                 break
 
-        if not (main_hit or lookalike):
+        if not (trusted or main_hit or lookalike):
             tokens = [t for t in p.domain_label.split("-") if t]
             typo = next(
                 ((k, c) for c, _ in _joins(tokens) for k in brand.keywords if _is_typo(c, k)), None

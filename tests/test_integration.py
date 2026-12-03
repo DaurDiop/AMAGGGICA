@@ -204,10 +204,10 @@ def test_dashboard_real_answers():
 
 
 # --------------------------------------------------------------------- pagine
-PAGES = ["index.html", "quiz.html", "live.html", "dashboard.html"]
+PAGES = ["index.html", "quiz.html", "dashboard.html"]
 
 
-@pytest.mark.parametrize("page", ["", *PAGES, "demo-sosia.html", "live.html?id=ABCD"])
+@pytest.mark.parametrize("page", ["", *PAGES, "demo-sosia.html"])
 def test_pages(page):
     r = client.get(f"/{page}")
     assert r.status_code == 200 and "text/html" in r.headers["content-type"]

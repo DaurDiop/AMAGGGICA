@@ -6,6 +6,8 @@
   const PROFILES = { senior: "Senior", giovane: "Giovane", esperto: "Esperto" };
   const pct = x => Math.round(100 * x);
   const root = document.getElementById("dashboard");
+  // Dati inventati, uguali a quelli di esempio del server: servono quando il server non c'è.
+  const DEMO = {"source": "demo_seed", "total_answers": 325, "total_errors": 110, "error_rate": 0.338, "most_dangerous_trick": {"trick": "homoglyph", "label": "Caratteri sosia (es. 0 al posto di o)", "answered": 42, "errors": 24, "error_rate": 0.571}, "by_trick": [{"trick": "homoglyph", "label": "Caratteri sosia (es. 0 al posto di o)", "answered": 42, "errors": 24, "error_rate": 0.571}, {"trick": "brand_in_subdomain", "label": "Marchio nel sottodominio", "answered": 38, "errors": 19, "error_rate": 0.5}, {"trick": "brand_with_extra_words", "label": "Marchio con parole esca (-verifica, -rimborsi)", "answered": 45, "errors": 16, "error_rate": 0.356}, {"trick": "typo", "label": "Lettere scambiate o mancanti (typosquatting)", "answered": 40, "errors": 13, "error_rate": 0.325}, {"trick": "suspicious_tld", "label": "Estensione dominio sospetta (.top, .xyz, ...)", "answered": 36, "errors": 10, "error_rate": 0.278}, {"trick": "official_domain", "label": "Messaggi veri scambiati per truffe", "answered": 90, "errors": 21, "error_rate": 0.233}, {"trick": "many_hyphens", "label": "Troppi trattini nel dominio", "answered": 34, "errors": 7, "error_rate": 0.206}], "by_profile": {"senior": {"answered": 120, "correct": 70, "errors": 50, "error_rate": 0.417}, "giovane": {"answered": 110, "correct": 75, "errors": 35, "error_rate": 0.318}, "esperto": {"answered": 95, "correct": 70, "errors": 25, "error_rate": 0.263}}, "recommended_training": "Allenamento prioritario consigliato su: Caratteri sosia (es. 0 al posto di o) (tasso di errore 57%)."};
   let last = "";
 
   function bar(label, item, cls) {
@@ -31,13 +33,16 @@
   }
 
   async function load() {
+    if (NA.isOffline()) return render(DEMO); // sito statico: nessuna richiesta
     try {
       const r = await fetch(API + "/api/dashboard/stats");
       if (!r.ok) throw 0;
       const d = await r.json(), now = JSON.stringify(d);
+      NA.showNotice(false);
       if (now !== last) { last = now; render(d); }
     } catch {
-      if (!last) root.innerHTML = `<h1>Dashboard non disponibile</h1><p class="lead">Avvia il server: riprovo tra poco.</p>`;
+      NA.showNotice(true);
+      if (!last) render(DEMO); // se ci sono già numeri veri, restano quelli
     }
     setTimeout(load, 3000);
   }

@@ -256,7 +256,7 @@
     }[profile] || {};
     let text;
     if (worst && worst.official && overall.level === "verde") text = T._official;
-    else if (overall.level === "verde") text = T._ok;
+    else if (overall.level === "verde") text = worst && worst.signals.length ? "Nessun segnale grave, ma qualcosa non torna: leggi sotto il perché. Nel dubbio, non cliccare." : T._ok;
     else if (trick && T[trick]) text = T[trick];
     else text = results.length ? T._url : T._text;
 

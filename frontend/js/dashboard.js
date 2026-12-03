@@ -3,7 +3,6 @@
   "use strict";
   const { esc } = NA;
   const API = localStorage.getItem("na_api") || "";
-  const PROFILES = { senior: "Senior", giovane: "Giovane", esperto: "Esperto" };
   const pct = x => Math.round(100 * x);
   const root = document.getElementById("dashboard");
   // Dati inventati, uguali a quelli di esempio del server: servono quando il server non c'è.
@@ -28,7 +27,6 @@
         ${kpi("Trucco più pericoloso", worst ? worst.label : "Nessuno per ora", "long")}
       </div>
       <section class="panel"><h2>Errori per trucco</h2>${d.by_trick.map(t => bar(t.label, t, "")).join("")}</section>
-      <section class="panel"><h2>Errori per profilo</h2>${Object.entries(PROFILES).map(([k, v]) => bar(v, d.by_profile[k], "calm")).join("")}</section>
       <p class="lead" style="margin-top:1.5rem">${esc(d.recommended_training)}</p>`;
   }
 

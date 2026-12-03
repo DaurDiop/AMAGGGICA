@@ -21,7 +21,40 @@ function localCheck(hostname) {
   return null;
 }
 
+// Scudo password: blocca l'invio di moduli con campo password su un sito sosia
+function armShield(name, official) {
+  document.addEventListener(
+    "submit",
+    (e) => {
+      const form = e.target;
+      if (form.querySelector && form.querySelector('input[type="password"]')) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const box = document.createElement("div");
+        box.style.cssText =
+          "position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2147483647;" +
+          "display:flex;align-items:center;justify-content:center;";
+        const card = document.createElement("div");
+        card.style.cssText =
+          "background:#fff;color:#222;padding:32px;max-width:520px;border-radius:12px;" +
+          "font:20px sans-serif;text-align:center;";
+        const msg = document.createElement("p");
+        msg.textContent = `STOP! Invio bloccato. Questo sito imita ${name}. Il sito vero e' ${official}. Non inserire la password qui.`;
+        const btn = document.createElement("button");
+        btn.textContent = "Ho capito";
+        btn.style.cssText = "font-size:18px;padding:10px 24px;margin-top:12px;cursor:pointer;";
+        btn.onclick = () => box.remove();
+        card.append(msg, btn);
+        box.append(card);
+        document.body.appendChild(box);
+      }
+    },
+    true
+  );
+}
+
 function showBanner(name, official) {
+  armShield(name, official);
   const banner = document.createElement("div");
   banner.textContent = `Attenzione: questo sito imita ${name}. Il sito vero e' ${official}.`;
   banner.style.cssText =

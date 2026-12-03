@@ -87,7 +87,7 @@
 
   function mlBlock(r) {
     if (!r || !r.ml) {
-      return NA.isOffline() ? `<div class="ml tech"><p>Modello ML non disponibile senza server: punteggio solo da regole.</p></div>` : "";
+      return NA.isOffline() ? `<div class="ml tech"><p>Punteggio calcolato dalle sole regole.</p></div>` : "";
     }
     const max = Math.max(...r.ml.top_features.map(f => Math.abs(f.contribution)), 0.01);
     const bars = r.ml.top_features.map(f => `<div class="bar"><span>${esc(f.feature)}</span>

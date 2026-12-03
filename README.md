@@ -5,13 +5,15 @@ Incolli un messaggio o un link e vedi un semaforo, il motivo e cosa fare.
 
 Progetto per l'hackathon **AI Sprint**, sfida Cybersicurezza (AMAGGGICA).
 
+Sito online: <https://daurdiop.github.io/AMAGGGICA/>. Online l'analisi avviene nel browser con le sole regole;
+il modello di machine learning funziona con il server locale.
+
 ## Cosa contiene
 
 | Parte | A cosa serve |
 |---|---|
 | **Controlla** | Analizza un testo, un link, una foto dello schermo o un codice QR |
 | **Allenati** | Quiz "truffa o vero?" che insiste sui tuoi errori |
-| **Quiz dal vivo** | Il pubblico gioca dal telefono |
 | **Dashboard** | Mostra gli errori più comuni, con soli conteggi anonimi |
 | **Estensione Chrome** | Avvisa sui siti sosia e blocca l'invio della password |
 | **Bot Telegram** | Controlla i messaggi inoltrati e, se sono rossi, può avvisare un familiare |
@@ -62,9 +64,6 @@ Su Windows conviene creare prima un ambiente virtuale:
 py -m venv .venv
 .venv\Scripts\activate
 ```
-
-Per il quiz dal vivo apri <http://localhost:8000/live.html>. I telefoni devono usare la stessa Wi-Fi del PC.
-Se il QR mostra un indirizzo sbagliato, copia `.env.example` in `.env` e scrivi l'IP giusto in `LIVE_HOST`.
 
 ## Estensione Chrome
 

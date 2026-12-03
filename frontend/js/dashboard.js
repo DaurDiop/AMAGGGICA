@@ -21,7 +21,7 @@
     const worst = d.most_dangerous_trick;
     root.innerHTML = `<h1>Dove sbagliamo di più</h1>
       <p class="lead">Solo conteggi anonimi: nessun nome, nessun messaggio.</p>
-      ${d.source === "demo_seed" ? `<p class="mode">Dati di esempio inventati: spariranno alla prima risposta vera del quiz Allenati.</p>` : ""}
+      ${d.source === "demo_seed" ? `<p class="mode">Dati di esempio inventati.</p>` : ""}
       <div class="kpis">
         ${kpi("Risposte totali", d.total_answers)}
         ${kpi("Tasso di errore", pct(d.error_rate) + "%")}
@@ -38,10 +38,8 @@
       const r = await fetch(API + "/api/dashboard/stats");
       if (!r.ok) throw 0;
       const d = await r.json(), now = JSON.stringify(d);
-      NA.showNotice(false);
       if (now !== last) { last = now; render(d); }
     } catch {
-      NA.showNotice(true);
       if (!last) render(DEMO); // se ci sono già numeri veri, restano quelli
     }
     setTimeout(load, 3000);

@@ -151,6 +151,8 @@ html:not([data-profile="esperto"]) .tech { display: none; }
 dialog { border: 0; border-radius: 12px; padding: 1.25rem; max-width: min(92vw, 30rem); }
 dialog::backdrop { background: rgba(19, 35, 58, .6); }
 dialog video { width: 100%; border-radius: 8px; background: #000; }
+/* solo l'anteprima a specchio: la lettura del QR usa i fotogrammi originali */
+#qr-video { transform: scaleX(-1); }
 dialog .row { display: flex; gap: .5rem; justify-content: flex-end; margin-top: .75rem; }
 
 /* ---------- quiz ---------- */

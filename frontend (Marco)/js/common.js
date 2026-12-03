@@ -1,0 +1,84 @@
+// Comune a tutte le pagine: profilo, chiamate API con riserva locale, voce, utilità.
+(function (global) {
+  "use strict";
+
+  // Servito da FastAPI → stessa origine. Aperto come file → prova localhost:8000.
+  const API = localStorage.getItem("na_api") || (location.protocol === "file:" ? "http://localhost:8000" : "");
+  let offline = false;
+
+  async function api(path, opts = {}, ms = 3000) {
+    if (offline) throw new Error("offline");
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), ms);
+    try {
+      const r = await fetch(API + path, {
+        ...opts, signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+      });
+      if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { http: true });
+      return await r.json();
+    } catch (e) {
+      // server irraggiungibile → motore locale per il resto della visita; errore HTTP singolo → solo questa volta
+      if (!e.http || location.protocol === "file:") { offline = true; setMode(); }
+      throw e;
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  function setMode() {
+    const el = document.getElementById("mode");
+    if (!el) return;
+    el.hidden = !offline;
+    el.textContent = "Server non raggiungibile: analisi fatta qui sul dispositivo";
+  }
+
+  // ---------- profilo ----------
+  const PROFILES = ["senior", "giovane", "esperto"];
+  function getProfile() {
+    const p = localStorage.getItem("na_profile");
+    return PROFILES.includes(p) ? p : "senior";
+  }
+  function setProfile(p) {
+    localStorage.setItem("na_profile", p);
+    document.documentElement.dataset.profile = p;
+    document.querySelectorAll("[data-set-profile]").forEach(b =>
+      b.setAttribute("aria-pressed", String(b.dataset.setProfile === p)));
+    document.dispatchEvent(new CustomEvent("profilechange", { detail: p }));
+  }
+  function initProfile() {
+    document.querySelectorAll("[data-set-profile]").forEach(b =>
+      b.addEventListener("click", () => setProfile(b.dataset.setProfile)));
+    setProfile(getProfile());
+  }
+
+  // ---------- voce (sintesi del browser, gratis e offline) ----------
+  function speak(text) {
+    if (!("speechSynthesis" in window)) return false;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "it-IT";
+    u.rate = getProfile() === "senior" ? 0.9 : 1;
+    const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.startsWith("it"));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+    return true;
+  }
+
+  // ---------- utilità ----------
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function loadScript(srcs) {
+    // prova vendor/ locale, poi CDN
+    return srcs.reduce((p, src) => p.catch(() => new Promise((ok, ko) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = ok; s.onerror = () => { s.remove(); ko(); };
+      document.head.appendChild(s);
+    })), Promise.reject());
+  }
+
+  document.addEventListener("DOMContentLoaded", () => { initProfile(); setMode(); });
+
+  global.NA = { api, getProfile, setProfile, speak, esc, loadScript, isOffline: () => offline };
+})(window);

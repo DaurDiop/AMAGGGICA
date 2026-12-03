@@ -1,9 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Non Abbocco",
-  "version": "0.2",
+  "version": "0.3",
   "description": "Avvisa sui siti sosia",
   "host_permissions": ["http://localhost:8000/*"],
+  "action": { "default_title": "Non Abbocco" },
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {

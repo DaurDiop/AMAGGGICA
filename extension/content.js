@@ -77,6 +77,7 @@ if (location.origin !== "http://localhost:8000" && /^https?:$/.test(location.pro
       // server spento: regole di riserva
       const b = localCheck(location.hostname);
       if (b) showBanner(b.name, b.official);
+      if (b) chrome.runtime.sendMessage({ type: "badge", level: "rosso" });
     }
   });
 }

@@ -1,7 +1,6 @@
 // Quiz locale di riserva: stesse risposte di GET /api/quiz e POST /api/quiz/answer.
 // Domande generate da codice (sosia + template SMS). Solo dati sintetici.
-(function (global) {
-  "use strict";
+import { LocalEngine } from "./engine.js";
 
   const TRICK_NAMES = {
     typo: "lettere sbagliate", homoglyph: "caratteri sosia", brand_in_subdomain: "marchio davanti a un altro sito",
@@ -167,5 +166,4 @@
     };
   }
 
-  global.LocalQuiz = { quiz, answer, TRICK_NAMES };
-})(window);
+export const LocalQuiz = { quiz, answer, TRICK_NAMES };

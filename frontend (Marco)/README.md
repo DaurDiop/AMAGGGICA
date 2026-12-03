@@ -1,23 +1,29 @@
-# Frontend (ruolo E)
+# Frontend (Marco) — sorgente React
 
-HTML + CSS + JS, senza framework né build. Servito da FastAPI su `/`.
+Qui c'è il **sorgente**. I file pronti stanno in `../frontend/` e FastAPI li serve su `http://localhost:8000`.
+**Chi non modifica il frontend non ha bisogno di Node**: la build è già nel repository.
 
-| File | Cosa fa |
-|---|---|
-| `index.html` + `js/check.js` | **Controlla**: testo/link, foto dello schermo (OCR Tesseract.js, anche con Ctrl+V o trascinando), codice QR (fotocamera o immagine) |
-| `quiz.html` + `js/quiz.js` | **Allenati**: vero o falso, adattivo, livelli, "allenati sui tuoi errori" |
-| `js/common.js` | profilo (senior/giovane/esperto), chiamate API, lettura ad alta voce |
-| `js/engine.js` | **motore locale = Piano B + regole del Piano A**, stesso formato di `/api/analyze` |
-| `js/quiz-local.js` | quiz locale, stesso formato di `/api/quiz` e `/api/quiz/answer` |
+## Modificare il frontend
+```bat
+cd "frontend (Marco)"
+npm install
+npm run dev      :: http://localhost:5173, le chiamate /api vanno al backend su :8000
+npm run build    :: rigenera ../frontend — da fare prima di ogni commit
+```
+
+## Pagine (navigazione `#/...`, in alto su PC e in basso su telefono)
+| Pagina | File | Cosa fa |
+|---|---|---|
+| Controlla `#/` | `src/pages/Check.jsx` | testo/link, foto dello schermo (OCR, anche Ctrl+V o trascinando), codice QR |
+| Allenati `#/allenati` | `src/pages/Quiz.jsx` | vero o falso adattivo, livelli, "allenati sui tuoi errori" |
+| Aziende `#/aziende` | `src/pages/Dashboard.jsx` | errori per trucco, solo contatori anonimi; "dati di esempio" per la demo |
 
 ## Piano B integrato
-Se il server non risponde (o la pagina è aperta come file), le pagine non si rompono:
-analisi e quiz passano al motore locale nel browser e compare un avviso giallo.
-Senza server manca solo il modello ML: il punteggio viene dalle sole regole.
+`src/lib/engine.js` e `src/lib/quizLocal.js` rispondono con lo stesso formato del server.
+Se le API non rispondono, Controlla e Allenati continuano a funzionare nel browser (senza il modello ML)
+e compare un avviso giallo. Aziende invece ha bisogno del server.
 
-## Provare senza backend
-Aprire `index.html` con un doppio clic (prova `http://localhost:8000`, poi passa al motore locale).
-Per puntare a un altro server: in console `localStorage.na_api = "http://192.168.1.20:8000"`.
-
-## Librerie (facoltativo, per non dipendere dalla rete)
-Copiare in `vendor/` `tesseract.min.js` e `jsQR.js`: vengono usati prima del CDN.
+## Da sapere
+- Il sito compilato va aperto tramite un server (FastAPI, o `npm run preview`), non con doppio clic sul file.
+- La lettura delle foto (Tesseract.js) scarica i dati della lingua italiana da internet la prima volta.
+- La fotocamera per il QR funziona solo su `https` o `localhost`.

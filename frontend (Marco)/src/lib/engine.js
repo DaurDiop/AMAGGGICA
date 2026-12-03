@@ -1,8 +1,6 @@
 // Motore locale di riserva = Piano B (regole sul testo) + regole URL del Piano A (SPEC sez. 7).
 // Restituisce lo STESSO formato di POST /api/analyze, così la UI non sa se parla col server o no.
 // Lavora solo sulla stringa: non visita mai gli URL.
-(function (global) {
-  "use strict";
 
   const BRANDS = [
     { name: "Poste Italiane", official_domain: "poste.it", keys: ["poste", "posteitaliane"] },
@@ -185,7 +183,7 @@
   }
 
   // ---------- analisi completa (stesso formato di /api/analyze) ----------
-  function analyze({ text = "", url = null, profile = "senior" }) {
+  function analyze({ text = "", url = null }) {
     const urls = url ? [url] : extractUrls(text);
     const text_signals = [];
     for (const t of TEXT) {
@@ -210,53 +208,33 @@
     return {
       request_id: "local-" + Math.random().toString(36).slice(2, 8),
       overall, results, text_signals,
-      explanation: explain(overall, results, text_signals, profile),
+      explanation: explain(overall, results),
       source: "local",
     };
   }
 
   // ---------- spiegazioni da template (riserva di backend/core/explain.py) ----------
-  function explain(overall, results, ts, profile) {
+  function explain(overall, results) {
     const worst = results.slice().sort((a, b) => b.score - a.score)[0];
     const b = worst && worst.closest_brand;
     const dom = worst ? worst.registered_domain : "";
     const off = b ? b.official_domain : "";
     const trick = worst && worst.tricks[0];
+    // Un solo tono per tutti: frasi brevi e semplici.
     const T = {
-      senior: {
-        typo: `Attenzione: è una truffa. L'indirizzo sembra ${b && b.name}, ma ha una lettera sbagliata: ${dom}. Non cliccare.`,
-        homoglyph: `Attenzione: è una truffa. ${dom} usa numeri o simboli che sembrano lettere per imitare ${b && b.name}. Non cliccare.`,
-        brand_in_subdomain: `Attenzione: il nome ${b && b.name} è usato come esca. Il sito vero è ${off}, questo è ${dom}. Non cliccare.`,
-        brand_with_extra_words: `Attenzione: ${dom} non è il sito di ${b && b.name}. Il sito vero è solo ${off}. Non cliccare.`,
-        _url: `Questo link ha segnali di pericolo. Non cliccare e non inserire dati.`,
-        _text: `Questo messaggio usa i trucchi tipici delle truffe. Non rispondere e non inviare dati.`,
-        _ok: `Non vedo segnali di truffa. Se hai dubbi, chiedi comunque a una persona di fiducia.`,
-        _official: `L'indirizzo è quello ufficiale di ${b && b.name}. Controlla comunque che il messaggio sia atteso.`,
-      },
-      giovane: {
-        typo: `Fake. Guarda bene: ${dom} non è ${off}, c'è una lettera cambiata.`,
-        homoglyph: `Fake. ${dom} usa caratteri sosia per sembrare ${off}.`,
-        brand_in_subdomain: `Fake. Il dominio vero è ${dom}: "${b && b.name}" è solo un'etichetta davanti.`,
-        brand_with_extra_words: `Fake. ${b && b.name} usa solo ${off}, non ${dom}.`,
-        _url: `Link sospetto: troppi segnali rossi per fidarsi.`,
-        _text: `Classico copione da truffa: fretta, esca e richiesta di dati.`,
-        _ok: `Sembra pulito. Occhi aperti lo stesso.`,
-        _official: `Dominio ufficiale di ${b && b.name}. Ok.`,
-      },
-      esperto: {
-        typo: `Typosquatting su ${off} (similarità ${b && b.similarity}%). Dominio registrato: ${dom}.`,
-        homoglyph: `Attacco omografo su ${off}. Dominio registrato: ${dom}.`,
-        brand_in_subdomain: `Brand nel sottodominio di un dominio terzo. Registrato: ${dom}, ufficiale: ${off}.`,
-        brand_with_extra_words: `Combosquatting: brand + parole su ${dom} (ufficiale: ${off}).`,
-        _url: `Più indicatori di rischio sull'URL: ${worst ? worst.tricks.join(", ") : ""}.`,
-        _text: `Social engineering: ${ts.map(t => t.id).join(", ")}.`,
-        _ok: `Nessun indicatore rilevante.`,
-        _official: `Dominio ufficiale (${off}). Punteggio limitato a 10.`,
-      },
-    }[profile] || {};
+      typo: `Attenzione: è una truffa. L'indirizzo sembra ${b && b.name}, ma ha una lettera sbagliata: ${dom}. Non cliccare.`,
+      homoglyph: `Attenzione: è una truffa. ${dom} usa numeri o simboli che sembrano lettere per imitare ${b && b.name}. Non cliccare.`,
+      brand_in_subdomain: `Attenzione: il nome ${b && b.name} è usato come esca. Il sito vero è ${off}, questo è ${dom}. Non cliccare.`,
+      brand_with_extra_words: `Attenzione: ${dom} non è il sito di ${b && b.name}. Il sito vero è solo ${off}. Non cliccare.`,
+      _url: `Questo link ha segnali di pericolo. Non cliccare e non inserire dati.`,
+      _text: `Questo messaggio usa i trucchi tipici delle truffe. Non rispondere e non inviare dati.`,
+      _ok: `Non vedo segnali di truffa. Se hai dubbi, chiedi comunque a una persona di fiducia.`,
+      _official: `L'indirizzo è quello ufficiale di ${b && b.name}. Controlla comunque che il messaggio sia atteso.`,
+      _minor: `Nessun segnale grave, ma qualcosa non torna: leggi sotto il perché. Nel dubbio, non cliccare.`,
+    };
     let text;
     if (worst && worst.official && overall.level === "verde") text = T._official;
-    else if (overall.level === "verde") text = T._ok;
+    else if (overall.level === "verde") text = worst && worst.signals.length ? T._minor : T._ok;
     else if (trick && T[trick]) text = T[trick];
     else text = results.length ? T._url : T._text;
 
@@ -269,5 +247,4 @@
     return { text, source: "template", what_to_do: what };
   }
 
-  global.LocalEngine = { analyze, analyzeUrl, extractUrls, defang, BRANDS, RULES, level };
-})(window);
+export const LocalEngine = { analyze, analyzeUrl, extractUrls, defang, BRANDS, RULES, level };

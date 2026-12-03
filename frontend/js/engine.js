@@ -82,10 +82,12 @@
   }
 
   function defang(url) {
-    return url.replace(/^http/i, "hxxp").replace(/\.(?=[^.\/]*(\/|$))/, "[.]");
+    const m = String(url).replace(/^http/i, "hxxp").match(/^([a-z]+:\/\/)?([^\/?#]*)(.*)$/i);
+    return m ? (m[1] || "") + m[2].replace(/\./g, "[.]") + m[3] : String(url);
   }
 
   function extractUrls(text) {
+    text = String(text || "").replace(/\[\.\]|\(\.\)|\[dot\]/gi, ".").replace(/\bhxxp(s?)(?=:\/\/)/gi, "http$1");
     const rx = /(?:https?:\/\/)?(?:\d{1,3}(?:\.\d{1,3}){3}|(?:[a-z0-9¡-￿-]+\.)+[a-z¡-￿]{2,})(?::\d+)?(?:\/[^\s"'<>]*)?/gi;
     const out = [];
     let m;

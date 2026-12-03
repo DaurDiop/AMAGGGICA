@@ -124,7 +124,7 @@
     let item, answer;
     if (Math.random() < 0.4 && !focus) {
       const [bk, t] = pick(LEGIT), b = B[bk];
-      item = { id, sms_text: fill(t, b[0]), url_safe: "hxxps://www." + LocalEngine.defang(b[1]), brand: b[0], trick: "legit" };
+      item = { id, sms_text: fill(t, b[0]), url_safe: LocalEngine.defang("https://www." + b[1]), brand: b[0] };
       answer = { is_scam: false, trick: "legit", explanation: EXPLAIN.legit(b) };
     } else {
       const pool = SCAMS.filter(x => x[1].includes(profile));
@@ -132,7 +132,7 @@
       const trick = chooseTrick(s, focus);
       const dom = lookalike(b[2], trick);
       const path = trick === "url_shortener" ? "" : "/" + pick(["login", "conferma", "ritiro", "verifica", "area"]);
-      item = { id, sms_text: fill(t, b[0]), url_safe: LocalEngine.defang("https://" + dom + path), brand: b[0], trick };
+      item = { id, sms_text: fill(t, b[0]), url_safe: LocalEngine.defang("https://" + dom + path), brand: b[0] };
       answer = { is_scam: true, trick, explanation: EXPLAIN[trick](b, dom) };
     }
     s.answers[id] = answer;
@@ -152,21 +152,22 @@
   function answer({ session_id, item_id, answer_is_scam, item }) {
     const s = sessions[session_id] || (sessions[session_id] = newSession());
     let a = s.answers[item_id];
-    if (!a && item) {
+    if (!a) {
       // domanda arrivata dal server ma il server ora non risponde: giudica il motore locale
-      const r = LocalEngine.analyze({ text: item.url_safe.replace(/^hxxp/, "http").replace("[.]", ".") });
-      a = { is_scam: r.overall.level !== "verde", trick: item.trick || (r.results[0] && r.results[0].tricks[0]) || "legit", explanation: r.explanation.text };
+      const raw = item && item.url_safe ? item.url_safe.replace(/^hxxp/i, "http").replace(/\[\.\]/g, ".") : "";
+      const r = LocalEngine.analyze({ text: raw });
+      a = { is_scam: r.overall.level !== "verde", trick: (item && item.trick) || (r.results[0] && r.results[0].tricks[0]) || "legit", explanation: r.explanation.text };
     }
     const correct = a.is_scam === answer_is_scam;
     s.answered++;
     if (correct) s.correct++;
     s.seen[a.trick] = (s.seen[a.trick] || 0) + 1;
-    if (!correct) s.err[a.trick] = (s.err[a.trick] || 0) + 1;
+    if (!correct && a.trick !== "legit" && a.trick !== "official_domain") s.err[a.trick] = (s.err[a.trick] || 0) + 1;
     const errors = Object.entries(s.err).filter(([, v]) => v > 0).sort((x, y) => y[1] - x[1]);
     return {
       correct, is_scam: a.is_scam, trick: a.trick, explanation: a.explanation,
       stats: { answered: s.answered, correct: s.correct, errors_by_trick: { ...s.err }, level_name: level(s) },
-      suggested_focus: errors.length && errors[0][0] !== "legit" ? errors[0][0] : null,
+      suggested_focus: errors.length ? errors[0][0] : null,
     };
   }
 

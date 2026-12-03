@@ -89,8 +89,9 @@
     if (!r || !r.ml) {
       return NA.isOffline() ? `<div class="ml tech"><p>Punteggio calcolato dalle sole regole.</p></div>` : "";
     }
-    const max = Math.max(...r.ml.top_features.map(f => Math.abs(f.contribution)), 0.01);
-    const bars = r.ml.top_features.map(f => `<div class="bar"><span>${esc(f.feature)}</span>
+    const feats = r.ml.top_features || [];
+    const max = Math.max(...feats.map(f => Math.abs(f.contribution)), 0.01);
+    const bars = feats.map(f => `<div class="bar"><span>${esc(f.feature)}</span>
       <div><i style="width:${Math.round(100 * Math.abs(f.contribution) / max)}%"></i></div></div>`).join("");
     return `<div class="ml"><p>Il modello di intelligenza artificiale stima una probabilità di truffa del
       <b>${Math.round(r.ml.probability * 100)}%</b>. Ecco cosa ha pesato di più:</p>${bars}
@@ -270,7 +271,7 @@
 
     // incolla o trascina una foto dello schermo direttamente nella casella
     $("msg").addEventListener("paste", e => {
-      const img = [...e.clipboardData.items].find(i => i.type.startsWith("image/"));
+      const img = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith("image/"));
       if (img) { e.preventDefault(); ocr(img.getAsFile()); }
     });
     const drop = $("drop");
@@ -278,7 +279,7 @@
     drop.addEventListener("dragleave", () => drop.classList.remove("drop"));
     drop.addEventListener("drop", e => {
       drop.classList.remove("drop");
-      const f = [...e.dataTransfer.files].find(f => f.type.startsWith("image/"));
+      const f = [...(e.dataTransfer?.files || [])].find(f => f.type.startsWith("image/"));
       if (f) { e.preventDefault(); ocr(f); }
     });
   });

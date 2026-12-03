@@ -46,7 +46,7 @@ function armShield(name, official) {
         btn.onclick = () => box.remove();
         card.append(msg, btn);
         box.append(card);
-        document.body.appendChild(box);
+        (document.body || document.documentElement).appendChild(box);
       }
     },
     true
@@ -61,7 +61,7 @@ function showBanner(name, official) {
     "position:fixed;top:0;left:0;width:100%;padding:14px;" +
     "background:#c0392b;color:#fff;font:bold 18px sans-serif;" +
     "text-align:center;z-index:2147483647;";
-  document.body.appendChild(banner);
+  (document.body || document.documentElement).appendChild(banner);
 }
 
 // Non analizzare la nostra stessa app

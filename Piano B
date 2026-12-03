@@ -1,0 +1,96 @@
+"""Plano B - Controllo Truffe: analizza un messaggio sospetto (SMS/email) e spiega perche'.
+Solo libreria standard di Python. Avvio:  python app.py  ->  http://localhost:8000
+Dati: solo esempi sintetici. Nessun dato personale reale.
+"""
+import re
+import html
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import parse_qs
+
+# Ogni regola: (nome, regex, punti, spiegazione)
+REGOLE = [
+    ("Urgenza", r"\b(urgente|subito|immediatamente|entro \d+ ore|ultimo avviso|24 ore)\b", 25,
+     "Crea fretta per non farti pensare."),
+    ("Minaccia", r"\b(bloccat[oa]|sospes[oa]|chiuso|addebito|multa|penale)\b", 20,
+     "Minaccia un problema con conto o account."),
+    ("Richiesta dati", r"\b(password|pin|codice otp|codice di verifica|iban|carta di credito|dati della carta)\b", 30,
+     "Chiede dati riservati. Banche e poste non lo fanno via messaggio."),
+    ("Premio", r"\b(hai vinto|vincita|premio|rimborso|regalo gratuito)\b", 20,
+     "Promette soldi o premi inattesi."),
+    ("Link accorciato", r"(bit\.ly|tinyurl|t\.co|cutt\.ly|is\.gd)/\S+", 20,
+     "Il link nasconde la destinazione vera."),
+    ("Link con IP o dominio strano", r"https?://(\d{1,3}\.){3}\d{1,3}|https?://\S*\.(xyz|top|click|shop)\b", 25,
+     "Il sito ha un indirizzo insolito."),
+    ("Imitazione di marchio", r"\b(p[a4]ypa[l1]|pos[t7]e|1ntesa|intesa-?sp|poste-?italiane-?\S*)\b", 15,
+     "Nome simile a un marchio noto: controlla l'indirizzo ufficiale."),
+]
+
+ESEMPI = {
+    "Sospetto": "URGENTE: il tuo conto Poste e' sospeso. Verifica subito i dati della carta su http://poste-italiane-verifica.xyz/login entro 24 ore",
+    "Normale": "Ciao! Domani la riunione del FabLab e' alle 18:00 in sala workshop. Porta il portatile.",
+}
+
+
+def analizza(testo):
+    t = testo.lower()
+    trovate, punti = [], 0
+    for nome, rx, p, spiega in REGOLE:
+        if re.search(rx, t):
+            trovate.append((nome, p, spiega))
+            punti += p
+    punti = min(punti, 100)
+    if punti >= 60:
+        livello, colore = "ALTO RISCHIO", "#c0392b"
+    elif punti >= 30:
+        livello, colore = "SOSPETTO", "#e67e22"
+    else:
+        livello, colore = "BASSO RISCHIO", "#27ae60"
+    return punti, livello, colore, trovate
+
+
+def pagina(testo="", risultato=""):
+    esempi = "".join(
+        f'<button name="ex" value="{k}" formnovalidate>{k}</button> ' for k in ESEMPI
+    )
+    return f"""<!doctype html><html lang="it"><meta charset="utf-8">
+<title>Controllo Truffe</title>
+<style>body{{font-family:sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem}}
+textarea{{width:100%;height:130px;font-size:1rem}}button{{font-size:1rem;padding:.5rem 1rem;margin:.25rem 0}}
+.box{{border-radius:8px;padding:1rem;margin-top:1rem;color:#fff}}</style>
+<h1>Controllo Truffe</h1>
+<p>Incolla un SMS o un'email sospetta. Ti dico quanto e' rischiosa e perche'.</p>
+<form method="post"><textarea name="msg">{html.escape(testo)}</textarea><br>
+<button>Analizza</button> &nbsp; Esempi: {esempi}</form>{risultato}</html>"""
+
+
+class H(BaseHTTPRequestHandler):
+    def _send(self, body):
+        data = body.encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        self._send(pagina())
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length", 0))
+        campi = parse_qs(self.rfile.read(n).decode())
+        if "ex" in campi:
+            testo = ESEMPI.get(campi["ex"][0], "")
+        else:
+            testo = campi.get("msg", [""])[0]
+        punti, livello, colore, trovate = analizza(testo)
+        motivi = "".join(
+            f"<li><b>{html.escape(n)}</b> (+{p}): {html.escape(s)}</li>" for n, p, s in trovate
+        ) or "<li>Nessun segnale di allarme trovato.</li>"
+        ris = (f'<div class="box" style="background:{colore}"><h2>{livello} - {punti}/100</h2>'
+               f"<ul>{motivi}</ul></div>")
+        self._send(pagina(testo, ris))
+
+
+if __name__ == "__main__":
+    print("Apri http://localhost:8000")
+    HTTPServer(("", 8000), H).serve_forever()

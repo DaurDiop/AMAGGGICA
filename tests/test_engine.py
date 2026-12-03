@@ -563,6 +563,18 @@ def test_exported_model_matches_sklearn():
     assert got == pytest.approx(list(expected), abs=1e-3)
 
 
+def test_training_writes_extension_model_json(tmp_path, monkeypatch):
+    from backend.ml import train
+
+    model_data = {"ngrams": {"abc": [1.2, -0.5]}, "numeric": [], "intercept": 0.1}
+    path = tmp_path / "extension" / "model.json"
+    monkeypatch.setattr(train, "EXTENSION_MODEL_FILE", path)
+
+    train.write_extension_model(model_data)
+
+    assert json.loads(path.read_text(encoding="utf-8")) == model_data
+
+
 def test_dataset_offline_and_repeatable():
     rows = build_dataset.build()
     assert rows == build_dataset.build()

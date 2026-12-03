@@ -19,6 +19,7 @@ from backend.ml.features import NUMERIC, extract
 
 MODEL_FILE = DATA_DIR / "model.joblib"
 INFO_FILE = DATA_DIR / "model_info.json"
+EXTENSION_MODEL_FILE = DATA_DIR.parent / "extension" / "model.json"
 
 
 def fit(texts, nums, y):
@@ -53,6 +54,13 @@ def export(model) -> dict:
     }
 
 
+def write_extension_model(data: dict) -> None:
+    EXTENSION_MODEL_FILE.parent.mkdir(parents=True, exist_ok=True)
+    EXTENSION_MODEL_FILE.write_text(
+        json.dumps(data, separators=(",", ":")) + "\n", encoding="utf-8"
+    )
+
+
 def main() -> dict:
     rows = build()
     texts, nums = zip(*(extract(u) for u, _, _ in rows))
@@ -76,6 +84,7 @@ def main() -> dict:
 
     data = export(model)
     joblib.dump(data, MODEL_FILE, compress=3)
+    write_extension_model(data)
     info = {
         "trained_on": int(len(train)),
         "accuracy": round(float(accuracy), 4),

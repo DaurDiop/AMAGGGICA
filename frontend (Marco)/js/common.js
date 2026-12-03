@@ -15,11 +15,11 @@
         ...opts, signal: ctrl.signal,
         headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
       });
-      if (!r.ok) throw new Error("HTTP " + r.status);
+      if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), { http: true });
       return await r.json();
     } catch (e) {
-      offline = true;
-      setMode();
+      // server irraggiungibile → motore locale per il resto della visita; errore HTTP singolo → solo questa volta
+      if (!e.http || location.protocol === "file:") { offline = true; setMode(); }
       throw e;
     } finally {
       clearTimeout(t);
